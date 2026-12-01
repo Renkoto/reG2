@@ -37,7 +37,7 @@ int port_FullscreenModeIndex();
 void port_FullscreenModeSize(int index, int* pW, int* pH, int* pCentiHz);
 void port_SetFullscreenModeIndex(int index);
 #endif
-#if defined(__ANDROID__)
+#if defined(GTA2_PORT_SDL)
 #include <SDL3/SDL.h>
 SDL_Window* port_MainSDLWindow();
 #endif
@@ -671,8 +671,8 @@ const char* ScreenName(Id id)
 s32 PresetDefault(Id id);
 #endif
 
-#if defined(__ANDROID__)
-s32 PhoneHudScale();
+#if defined(GTA2_PORT_SDL)
+s32 DefaultHudScale();
 #endif
 
 // The game's own settings are on by default; the port's graphics additions off.
@@ -689,10 +689,10 @@ s32 ScreenDefault(Id id)
     {
         return 60;
     }
-#if defined(__ANDROID__)
+#if defined(GTA2_PORT_SDL)
     if (id == kHudScale)
     {
-        return PhoneHudScale();
+        return DefaultHudScale();
     }
 #endif
     if (id == kHudScale || id == kTouchSize)
@@ -801,15 +801,28 @@ s32 CarCamera()
 const s32 kMinHudScale = 50;
 const s32 kMaxHudScale = 150;
 
-#if defined(__ANDROID__)
-// A phone's HUD as tall as on a screen 512 density-independent pixels high (a small tablet's), in tens up to the most.
-s32 PhoneHudScale()
+#if defined(GTA2_PORT_SDL)
+// A screen under 600 dp high (a phone's) gets a HUD larger by what it lacks, up to the most. From the display's mode and
+// content scale: the window's display scale depends on its asking for high pixel density.
+s32 DefaultHudScale()
 {
-    SDL_Window* pWindow = port_MainSDLWindow();
-    int w = 0, h = 0;
-    const f32 pxPerDp = pWindow && SDL_GetWindowSizeInPixels(pWindow, &w, &h) ? SDL_GetWindowDisplayScale(pWindow) : 0.0f;
-    const f32 heightDp = pxPerDp > 0 && w > 0 && h > 0 ? SDL_min(w, h) / pxPerDp : 512.0f;
-    return Clamp(static_cast<s32>(51200.0f / heightDp) / 10 * 10, 100, kMaxHudScale);
+    static s32 sDefault = -1;
+    if (sDefault < 0)
+    {
+        SDL_Window* pWindow = port_MainSDLWindow();
+        const SDL_DisplayID display = pWindow ? SDL_GetDisplayForWindow(pWindow) : SDL_GetPrimaryDisplay();
+        const SDL_DisplayMode* pMode = display ? SDL_GetCurrentDisplayMode(display) : NULL;
+        const f32 scale = display ? SDL_GetDisplayContentScale(display) : 0.0f;
+        const s32 side = pMode ? SDL_min(pMode->w, pMode->h) : 0;
+        if (scale <= 0 || side <= 0)
+        {
+            return 100;
+        }
+        const f32 heightDp = side / scale;
+        sDefault = Clamp(static_cast<s32>(60000.0f / heightDp) / 10 * 10, 100, kMaxHudScale);
+        SDL_Log("HUD SCALE %d by default: the screen %.0f dp high (%d at a content scale of %.2f)", sDefault, heightDp, side, scale);
+    }
+    return sDefault;
 }
 #endif
 const s32 kMaxSafeArea = 10;
