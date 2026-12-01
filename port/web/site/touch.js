@@ -2,7 +2,7 @@
 // (port_WebPad in web/src/web_input.cpp), so the port's pad support does the rest (port/compat/src/pad.cpp):
 // - on foot, a floating stick on the left half walks; on the right, ATTACK, JUMP, ENTER and the weapons; with
 //   TWIN STICK, the right half is a second floating stick that aims and fires while held (right stick and RT);
-// - in a vehicle, the left stick steers; GAS and BRAKE (RT, LT), HAND BRAKE, FIRE, HORN and EXIT on the right;
+// - in a vehicle, the left stick steers; GAS and BRAKE (RT, LT), FIRE, HORN and EXIT on the right;
 // - in the menus, taps reach the game as the mouse; a d-pad (the pad's, repeating while held), OK (A) and BACK (B).
 // In a game the controls cover the whole screen, so that no touch reaches the canvas as a mouse click.
 // The action set follows the 3DS port's layout (attack or gas, jump or hand brake, get in or out, the weapons).
@@ -35,7 +35,6 @@ const BUTTONS = [
   { label: 'next', bit: RB, mode: 'twin', right: 20, bottom: 172, size: 56, raw: '▶' },
   { label: 'gas', axis: RT, mode: 'car', right: 24, bottom: 28, size: 96 },
   { label: 'brake', axis: LT, mode: 'car', right: 138, bottom: 22, size: 80 },
-  { label: 'handbrake', bit: B, mode: 'car', right: 150, bottom: 118, size: 64 },
   { label: 'fire', bit: A, mode: 'car', right: 34, bottom: 140, size: 64 },
   { label: 'horn', bit: X, mode: 'car', right: 236, bottom: 30, size: 56 },
   { label: 'exit', bit: Y, mode: 'car', right: 104, bottom: 210, size: 60 },
@@ -46,11 +45,11 @@ const BUTTONS = [
 ];
 
 const LABELS = {
-  en: { ok: 'OK', attack: 'Attack', jump: 'Jump', enter: 'Enter', gas: 'Gas', brake: 'Brake', handbrake: 'Hand brake', exit: 'Exit', fire: 'Fire', horn: 'Horn', back: 'Back' },
-  fr: { ok: 'OK', attack: 'Frapper', jump: 'Sauter', enter: 'Monter', gas: 'Gaz', brake: 'Frein', handbrake: 'Frein à main', exit: 'Sortir', fire: 'Tirer', horn: 'Klaxon', back: 'Retour' },
-  de: { ok: 'OK', attack: 'Angriff', jump: 'Springen', enter: 'Einsteigen', gas: 'Gas', brake: 'Bremse', handbrake: 'Handbremse', exit: 'Aussteigen', fire: 'Feuer', horn: 'Hupe', back: 'Zurück' },
-  it: { ok: 'OK', attack: 'Attacca', jump: 'Salta', enter: 'Sali', gas: 'Gas', brake: 'Freno', handbrake: 'Freno a mano', exit: 'Scendi', fire: 'Spara', horn: 'Clacson', back: 'Indietro' },
-  es: { ok: 'OK', attack: 'Atacar', jump: 'Saltar', enter: 'Subir', gas: 'Gas', brake: 'Freno', handbrake: 'Freno de mano', exit: 'Bajar', fire: 'Disparar', horn: 'Claxon', back: 'Atrás' },
+  en: { ok: 'OK', attack: 'Attack', jump: 'Jump', enter: 'Enter', gas: 'Gas', brake: 'Brake', exit: 'Exit', fire: 'Fire', horn: 'Horn', back: 'Back' },
+  fr: { ok: 'OK', attack: 'Frapper', jump: 'Sauter', enter: 'Monter', gas: 'Gaz', brake: 'Frein', exit: 'Sortir', fire: 'Tirer', horn: 'Klaxon', back: 'Retour' },
+  de: { ok: 'OK', attack: 'Angriff', jump: 'Springen', enter: 'Einsteigen', gas: 'Gas', brake: 'Bremse', exit: 'Aussteigen', fire: 'Feuer', horn: 'Hupe', back: 'Zurück' },
+  it: { ok: 'OK', attack: 'Attacca', jump: 'Salta', enter: 'Sali', gas: 'Gas', brake: 'Freno', exit: 'Scendi', fire: 'Spara', horn: 'Clacson', back: 'Indietro' },
+  es: { ok: 'OK', attack: 'Atacar', jump: 'Saltar', enter: 'Subir', gas: 'Gas', brake: 'Freno', exit: 'Bajar', fire: 'Disparar', horn: 'Claxon', back: 'Atrás' },
 };
 
 // A floating stick: it moves to where the thumb lands in its zone and follows that one finger; at rest it shows,

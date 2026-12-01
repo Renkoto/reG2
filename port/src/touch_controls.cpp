@@ -69,7 +69,6 @@ enum Label
     kEnterLabel,
     kGasLabel,
     kBrakeLabel,
-    kHandBrakeLabel,
     kFireLabel,
     kHornLabel,
     kExitLabel,
@@ -88,15 +87,15 @@ enum Label
 // ASCII for SDL's debug font, '\n' between two lines. The game's languages in their codes' order below.
 const char kLanguageCodes[] = "efgis";
 const char* const kLabels[5][kNumLabels] = {
-    {"ATTACK", "JUMP", "ENTER", "GAS", "BRAKE", "HAND\nBRAKE", "FIRE", "HORN", "EXIT", "OK", "BACK", "<", ">", "II", "^",
+    {"ATTACK", "JUMP", "ENTER", "GAS", "BRAKE", "FIRE", "HORN", "EXIT", "OK", "BACK", "<", ">", "II", "^",
      "v", "<", ">"},
-    {"FRAPPER", "SAUTER", "MONTER", "GAZ", "FREIN", "FREIN A\nMAIN", "TIRER", "KLAXON", "SORTIR", "OK", "RETOUR", "<", ">",
+    {"FRAPPER", "SAUTER", "MONTER", "GAZ", "FREIN", "TIRER", "KLAXON", "SORTIR", "OK", "RETOUR", "<", ">",
      "II", "^", "v", "<", ">"},
-    {"ANGRIFF", "SPRINGEN", "EIN-\nSTEIGEN", "GAS", "BREMSE", "HAND-\nBREMSE", "FEUER", "HUPE", "AUS-\nSTEIGEN", "OK",
+    {"ANGRIFF", "SPRINGEN", "EIN-\nSTEIGEN", "GAS", "BREMSE", "FEUER", "HUPE", "AUS-\nSTEIGEN", "OK",
      "ZURUECK", "<", ">", "II", "^", "v", "<", ">"},
-    {"ATTACCA", "SALTA", "SALI", "GAS", "FRENO", "FRENO A\nMANO", "SPARA", "CLACSON", "SCENDI", "OK", "INDIETRO", "<", ">",
+    {"ATTACCA", "SALTA", "SALI", "GAS", "FRENO", "SPARA", "CLACSON", "SCENDI", "OK", "INDIETRO", "<", ">",
      "II", "^", "v", "<", ">"},
-    {"ATACAR", "SALTAR", "SUBIR", "GAS", "FRENO", "FRENO DE\nMANO", "DISPARAR", "CLAXON", "BAJAR", "OK", "ATRAS", "<", ">",
+    {"ATACAR", "SALTAR", "SUBIR", "GAS", "FRENO", "DISPARAR", "CLAXON", "BAJAR", "OK", "ATRAS", "<", ">",
      "II", "^", "v", "<", ">"},
 };
 
@@ -126,7 +125,6 @@ const Button kButtons[] = {
     {kNextLabel, kRb, -1, kOnTwin, 20, 172, 0, 56},
     {kGasLabel, 0, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, kOnCar, 24, 28, 0, 96},
     {kBrakeLabel, 0, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, kOnCar, 138, 22, 0, 80},
-    {kHandBrakeLabel, kB, -1, kOnCar, 150, 118, 0, 64},
     {kFireLabel, kA, -1, kOnCar, 34, 140, 0, 64},
     {kHornLabel, kX, -1, kOnCar, 236, 30, 0, 56},
     {kExitLabel, kY, -1, kOnCar, 104, 210, 0, 60},
