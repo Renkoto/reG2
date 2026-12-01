@@ -55,7 +55,7 @@ android {
                     "-DGTA2_SETUP_DEPS_DIR=$deps",
                     "-DGTA2_VERSION=$reg2Version",
                 )
-                targets += listOf("gta2", "reg2import")
+                targets += "gta2"
             }
         }
     }

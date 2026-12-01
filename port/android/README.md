@@ -7,9 +7,9 @@ setup and network code. No game data is included.
 | Path | What it is |
 |---|---|
 | `deps.sh` | SDL 3 (shared, and its Java side), zlib, xz, unshield and libarchive for Android, from `../packaging/versions.sh` |
-| `app/build.gradle.kts` | The APK: the CMake project as `libmain.so` and `libreg2import.so`, `libSDL3.so`, the Java classes |
-| `app/src/main/java/org/reg2/` | The launcher, the import screen, the game's activity |
-| `jni/import_jni.cpp` | The import screen's calls into `setup/` (`port_Prepare`) |
+| `app/build.gradle.kts` | The APK: the CMake project as `libmain.so` and `libreg2start.so`, `libSDL3.so`, SDL's Java classes |
+| `app/src/main/java/org/reg2/GameActivity.java` | SDL's activity for the game |
+| `jni/start.cpp` | `libreg2start.so`, SDL's main library: the setup (`setup/`), then the game's `libmain.so` |
 | `../src/touch_controls.cpp` | The on-screen controls, drawn by the renderer |
 | `../../.github/workflows/android.yml` | The CI build: debug and release APKs as an artifact |
 
@@ -34,12 +34,13 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ## How it runs
 
 - **Game folder**: `Android/data/io.github.reG2_project.reG2/files/game` (app-specific storage, removed with the app),
-  given to the game in `GTA2_DIR`. It holds the copied game data, `gta2_registry.ini` (the settings) and the saves.
-- **Import**: the first start, or the app icon's *Import GTA2 files* shortcut, opens the import screen. The system's
-  picker gives a file (the 2004 freeware `GTA2INSTALLER.exe`, a .zip, .7z or .iso) or an installed folder. Android
-  gives apps streams, not paths: the pick is copied into the app's cache, `port_Prepare` (the `--prepare` step of
-  `setup/setup.cpp`) checks it and copies the game's files into the game folder, then the copy is deleted. Picking
-  another copy later adds the music or the movie if they were missing.
+  the setup's per-user folder there. It holds the copied game data, `gta2_registry.ini` (the settings) and the saves.
+- **Setup**: the first start, or the app icon's *Import GTA2 files* shortcut (`--setup`), runs the setup of
+  `setup/setup.cpp` as on a computer, with SDL's message boxes and file dialog: a file (the 2004 freeware
+  `GTA2INSTALLER.exe`, a .zip, .7z or .iso), no folder, which SDL's Android dialog doesn't pick. Android gives apps a
+  `content://` URI, not a path: the file is copied into the app's cache, read from there and deleted. The setup runs in
+  `libreg2start.so`, before the game's library loads: in the game's global constructors, where it runs elsewhere, the
+  system's loader is locked and the dialogs' threads wait for it.
 - **Lifecycle**: in the background SDL stops the game's thread and its sound; the game opens its pause menu and writes
   the settings a menu held back, in case the system ends the app there. If the OpenGL ES context was lost meanwhile,
   the renderer is made again on the new one and its textures uploaded again from copies kept for that.
@@ -59,4 +60,4 @@ adb logcat -s SDL SDL/APP DEBUG AndroidRuntime    # the game's log lines, crashe
 An x86_64 emulator runs `-Preg2.abi=x86_64` builds (`deps.sh ... x86_64` first). Start it with
 `-gpu swangle_indirect`: the emulator's default SwiftShader GLES translator rejects the renderer's lights uniform block
 (it counts it against the fragment uniforms); ANGLE, browsers and phones' drivers accept it. Game data can be pushed
-straight into the game folder with `adb push`, or as a .zip into `/sdcard/Download` for the import screen.
+straight into the game folder with `adb push`, or as a .zip into `/sdcard/Download` for the setup.

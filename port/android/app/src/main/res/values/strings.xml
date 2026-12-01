@@ -1,17 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">reG2</string>
-    <string name="import_title">Import GTA2</string>
     <string name="shortcut_import">Import GTA2 files</string>
-    <string name="import_needed">reG2 does not include GTA2\'s game files. Give it your own copy: the 2004 Rockstar Classics freeware installer (GTA2INSTALLER.exe), a .zip or .7z of an installed game, the game\'s CD as an .iso, or an installed GTA2 folder. The files are copied into the app.</string>
-    <string name="import_installed">GTA2\'s game files are installed. Choose another copy to replace them or to add what is missing.</string>
-    <string name="import_no_music">The music was not found (%1$d of %2$d tracks): the game plays without music and radio. It is in the GTAudio folder of the original CD, or in the installer.</string>
-    <string name="import_file">Choose a file (installer, .zip, .7z, .iso)</string>
-    <string name="import_folder">Choose an installed GTA2 folder</string>
-    <string name="import_freeware">Get the free GTA2 (archive.org)</string>
-    <string name="import_play">Play</string>
-    <string name="import_reading">Reading your copy: %1$d / %2$d MB</string>
-    <string name="import_cancelling">Cancelling…</string>
-    <string name="import_cancelled">Cancelled.</string>
-    <string name="import_read_error">Your copy could not be read: %1$s</string>
 </resources>

@@ -2,14 +2,18 @@ package org.reg2;
 
 import android.os.Build;
 import android.os.Bundle;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.util.Log;
 import android.view.Display;
 import android.view.WindowManager;
 import org.libsdl.app.SDLActivity;
 
-// The game: SDL's activity running libmain.so's SDL_main, in its own process.
+// The game: SDL's activity, running the setup and then the game (android/jni/start.cpp). The setup asks for the
+// player's GTA2 on the first start, and again from the app's "Import GTA2 files" shortcut.
 public class GameActivity extends SDLActivity {
-    // libmain.so is loaded by SDL's thread as it starts the game, not with SDL: the game's global constructors call
-    // SDL, whose Java side is only set up after the libraries listed here are loaded.
+    // SDL's thread runs libreg2start.so, the setup, which then loads the game's libmain.so: the game's global
+    // constructors call SDL, whose Java side is only set up after the libraries listed here are loaded.
     @Override
     protected String[] getLibraries() {
         return new String[] {"SDL3"};
@@ -17,11 +21,18 @@ public class GameActivity extends SDLActivity {
 
     @Override
     protected String getMainSharedObject() {
-        return getApplicationInfo().nativeLibraryDir + "/libmain.so";
+        return getApplicationInfo().nativeLibraryDir + "/libreg2start.so";
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if ("org.reg2.action.SETUP".equals(getIntent().getAction())) {
+            try {
+                Os.setenv("REG2_SETUP", "1", true);
+            } catch (ErrnoException e) {
+                Log.e("reG2", "REG2_SETUP: " + e);
+            }
+        }
         super.onCreate(savedInstanceState);
         preferFastestRefresh();
     }

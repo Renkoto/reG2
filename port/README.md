@@ -36,8 +36,8 @@ Khronos headers, which macOS lacks.
 
 ## Android
 
-An arm64 APK: SDL's Android activity around the game built as `libmain.so` from this CMake project, an import screen
-that copies the player's GTA2 in with the setup code, and touch controls. `android/deps.sh` builds the libraries with
+An arm64 APK: SDL's Android activity around the game built as `libmain.so` from this CMake project, the setup with
+SDL's dialogs, and touch controls. `android/deps.sh` builds the libraries with
 the NDK, then Gradle the APK; [android/README.md](android/README.md) has the steps.
 
 ## Linux

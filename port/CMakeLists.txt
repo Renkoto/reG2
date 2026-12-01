@@ -223,10 +223,6 @@ else()
         # The Khronos header the renderer declares its OpenGL entry points with; the NDK has the ES ones only.
         target_include_directories(gta2 PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
         target_include_directories(gta2gl PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
-        # The app's import screen: setup/'s copy of the player's GTA2, without the game (android/jni/import_jni.cpp).
-        add_library(reg2import SHARED ${CMAKE_CURRENT_LIST_DIR}/android/jni/import_jni.cpp)
-        target_include_directories(reg2import PRIVATE ${CMAKE_CURRENT_LIST_DIR}/setup)
-        target_link_libraries(reg2import PRIVATE gta2setup SDL3::SDL3 log)
     endif()
     if(EMSCRIPTEN)
         include(${CMAKE_CURRENT_LIST_DIR}/web/web.cmake)
@@ -235,7 +231,15 @@ else()
         # dladdr: the network game's random draw log (net/engine/dev/compare.cpp); in libdl before glibc 2.34.
         # pthread_sigmask (the crash report, compat/src/main.cpp): in libpthread before glibc 2.34.
         find_package(Threads REQUIRED)
-        target_link_libraries(gta2 PRIVATE gta2gl gta2setup bink SDL3::SDL3 enet ${CMAKE_DL_LIBS} Threads::Threads)
+        set(setup_lib gta2setup)
+        if(ANDROID)
+            # libreg2start.so: SDL's main library, the setup before it loads the game (android/jni/start.cpp).
+            add_library(reg2start SHARED ${CMAKE_CURRENT_LIST_DIR}/android/jni/start.cpp)
+            target_include_directories(reg2start PRIVATE ${CMAKE_CURRENT_LIST_DIR}/setup)
+            target_link_libraries(reg2start PRIVATE gta2setup SDL3::SDL3 log)
+            set(setup_lib reg2start)
+        endif()
+        target_link_libraries(gta2 PRIVATE gta2gl ${setup_lib} bink SDL3::SDL3 enet ${CMAKE_DL_LIBS} Threads::Threads)
     endif()
     if(openal_runtime AND NOT APPLE)
         add_custom_command(TARGET gta2 POST_BUILD

@@ -95,7 +95,7 @@ __attribute__((constructor(101))) static void EnterGameFolderAtStart()
 }
 #elif defined(__EMSCRIPTEN__) || defined(__ANDROID__)
 // Constructors take no arguments in WebAssembly; the page gives the game none. On Android the library is loaded into
-// the app's process, whose arguments are not the game's: the app names the game folder in GTA2_DIR.
+// the app's process, whose arguments are not the game's.
 __attribute__((constructor(101))) static void EnterGameFolderAtStart()
 {
     EnterGameFolder(0, NULL);
