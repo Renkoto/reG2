@@ -62,8 +62,8 @@ struct InstallResult
 // What the setup reads, for its messages.
 #if defined(__ANDROID__)
 // Android's file dialog picks files only.
-inline constexpr char kSourceKinds[] = "the 2004 Rockstar Classics freeware installer (GTA2INSTALLER.exe), the game's CD "
-                                       "as an .iso, or a .zip or .7z of an installed game";
+inline constexpr char kSourceKinds[] = "the free installer (GTA2INSTALLER.exe), a .zip of an installed game, or the game's "
+                                       "CD as an .iso";
 #else
 inline constexpr char kSourceKinds[] = "a GTA2 game folder, the game's CD (or a copy of it as a folder), its .iso, "
                                        "the 2004 Rockstar Classics freeware installer (GTA2INSTALLER.exe), "

@@ -36,8 +36,8 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - **Game folder**: `Android/data/io.github.reG2_project.reG2/files/game` (app-specific storage, removed with the app),
   the setup's per-user folder there. It holds the copied game data, `gta2_registry.ini` (the settings) and the saves.
 - **Setup**: the first start, or the app icon's *Import GTA2 files* shortcut (`--setup`), runs the setup of
-  `setup/setup.cpp` as on a computer, with SDL's message boxes and file dialog: a file (the 2004 freeware
-  `GTA2INSTALLER.exe`, a .zip, .7z or .iso), no folder, which SDL's Android dialog doesn't pick. Android gives apps a
+  `setup/setup.cpp` as on a computer, with SDL's message boxes and file dialog: a file (the free installer
+  `GTA2INSTALLER.exe`, a .zip or the CD's .iso), no folder, which SDL's Android dialog doesn't pick. Android gives apps a
   `content://` URI, not a path: the file is copied into the app's cache, read from there and deleted. The setup runs in
   `libreg2start.so`, before the game's library loads: in the game's global constructors, where it runs elsewhere, the
   system's loader is locked and the dialogs' threads wait for it.
