@@ -175,6 +175,7 @@ Uint64 sDpadRepeatAt;
 
 Mode sMode = kMenu;
 bool sUsedTouch;
+bool sTouched;
 bool sUsedChecked;
 bool sVisible;
 Uint64 sTapAUntil; // a tap during a movie: A held until then
@@ -715,6 +716,7 @@ bool Event(const SDL_Event& e)
     switch (e.type)
     {
         case SDL_EVENT_FINGER_DOWN:
+            sTouched = true;
             MakeLayout();
             SetUsed(true);
             Update();
@@ -829,8 +831,8 @@ void Update()
     {
         axes[SDL_GAMEPAD_AXIS_RIGHT_TRIGGER] = 32767;
     }
-    // The game gets its virtual pad only once the controls are in use.
-    if (sVisible || sPad)
+    // The game gets its virtual pad only once a finger touched the screen: a new pad's first reports are input too.
+    if ((sVisible && sTouched) || sPad)
     {
         SendPad(sVisible ? buttons : 0, axes);
     }

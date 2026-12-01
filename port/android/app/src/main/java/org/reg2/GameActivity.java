@@ -8,9 +8,16 @@ import org.libsdl.app.SDLActivity;
 
 // The game: SDL's activity running libmain.so's SDL_main, in its own process.
 public class GameActivity extends SDLActivity {
+    // libmain.so is loaded by SDL's thread as it starts the game, not with SDL: the game's global constructors call
+    // SDL, whose Java side is only set up after the libraries listed here are loaded.
     @Override
     protected String[] getLibraries() {
-        return new String[] {"SDL3", "main"};
+        return new String[] {"SDL3"};
+    }
+
+    @Override
+    protected String getMainSharedObject() {
+        return getApplicationInfo().nativeLibraryDir + "/libmain.so";
     }
 
     @Override

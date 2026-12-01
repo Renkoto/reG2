@@ -75,8 +75,11 @@ public class ImportActivity extends Activity {
         mCancel = button(column, android.R.string.cancel, v -> cancel());
 
         ScrollView scroll = new ScrollView(this);
+        // Clear of the status and navigation bars, which an app is drawn under from Android 15.
+        scroll.setFitsSystemWindows(true);
         scroll.addView(column);
         setContentView(scroll);
+        org.libsdl.app.SDL.setContext(this);
         showState(null);
     }
 
@@ -311,6 +314,7 @@ public class ImportActivity extends Activity {
             cancel();
         }
         mHandler.removeCallbacksAndMessages(null);
+        org.libsdl.app.SDL.setContext(null);
         super.onDestroy();
     }
 }

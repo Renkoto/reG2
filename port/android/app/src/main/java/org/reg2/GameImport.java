@@ -5,6 +5,8 @@ final class GameImport {
     static {
         System.loadLibrary("SDL3");
         System.loadLibrary("reg2import");
+        // setup/ calls SDL, whose Android side calls back into its Java classes.
+        org.libsdl.app.SDL.setupJNI();
     }
 
     private GameImport() {}
