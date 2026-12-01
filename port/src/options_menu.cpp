@@ -251,11 +251,7 @@ void OriginalPageMouse(Frontend* pFrontend)
     {
         return;
     }
-    if (option != pPage->mCurrentOptionIdx)
-    {
-        snd1.mObjectType = option < pPage->mCurrentOptionIdx ? PortMenu::kMovedUp : PortMenu::kMovedDown;
-        pPage->mCurrentOptionIdx = static_cast<u16>(option);
-    }
+    pPage->mCurrentOptionIdx = static_cast<u16>(option); // silently, as PortMenu::HandleMouse
     if (wheel)
     {
         (wheel < 0 ? pFrontend->mLeftPressed : pFrontend->mRightPressed) = true;

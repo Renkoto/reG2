@@ -1904,14 +1904,10 @@ Result HandleMouse(f32 scale, f32 left, f32 top)
         return kNothing;
     }
     const Item& item = layout.mItems[line];
-    Result result = kNothing;
+    // Pointing moves the selection silently, so sweeping over the lines gives no burst of sounds.
     if (moved || leftClicks || wheel)
     {
-        if (line != selected)
-        {
-            result = line < selected ? kMovedUp : kMovedDown;
-            selected = line;
-        }
+        selected = line;
         // Over a binding's input, that column.
         for (s32 c = 0; c < layout.mColumns && item.mKind == kBinding; c++)
         {
@@ -1920,14 +1916,13 @@ Result HandleMouse(f32 scale, f32 left, f32 top)
     }
     if (!IsEnabled(item))
     {
-        return result;
+        return kNothing;
     }
     Slider slider;
     if (leftClicks && GetSlider(item, &slider) && x >= layout.mColumnX[0] - 6 && x < layout.mColumnX[0] + kSliderWidth + 6)
     {
         sDragging = true;
-        const Result changed = SetSliderAt(item, x, layout.mColumnX[0]);
-        return changed != kNothing ? changed : result;
+        return SetSliderAt(item, x, layout.mColumnX[0]);
     }
     if ((item.mKind == kSetting || item.mKind == kRadio) && (wheel || leftClicks))
     {
@@ -1944,7 +1939,7 @@ Result HandleMouse(f32 scale, f32 left, f32 top)
     {
         return HandleInput(kSelect);
     }
-    return result;
+    return kNothing;
 #else
     return kNothing;
 #endif
