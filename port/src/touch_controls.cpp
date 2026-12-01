@@ -12,6 +12,7 @@
 #include <vector>
 
 bool port_GameRunning();
+unsigned port_FrameCount();
 int port_TwinStick();
 SDL_Window* port_MainSDLWindow();
 void port_FrameSize(int* pW, int* pH);
@@ -35,8 +36,12 @@ const u32 kA = 1u << SDL_GAMEPAD_BUTTON_SOUTH, kB = 1u << SDL_GAMEPAD_BUTTON_EAS
           kLeft = 1u << SDL_GAMEPAD_BUTTON_DPAD_LEFT, kRight = 1u << SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
 const u32 kDpadBits = kUp | kDown | kLeft | kRight;
 
-// The game reads the pad once a step: a tap lasts at least this long.
+// The game reads the pad once a step, the menus once a frame, both late on a slow device: a tap lasts at least this
+// long and this many frames (port_FrameCount), as does each of the d-pad's steps.
 const Uint64 kMinPressMs = 50;
+const unsigned kMinPressFrames = 2;
+// The frames' wait ends after this long anyway, in case the frames stop counting.
+const Uint64 kMaxPressWaitMs = 500;
 // The menus read the pad once a frame at 30 Hz or less: each d-pad press and release lasts this long.
 const Uint64 kDpadStepMs = 80;
 const Uint64 kDpadRepeatDelayMs = 400;
@@ -156,6 +161,7 @@ struct ButtonState
 {
     s32 mFingers;
     Uint64 mPressedAt;
+    unsigned mPressedFrame;
 };
 ButtonState sButtons[kNumButtons];
 
@@ -172,6 +178,7 @@ u32 sDpadDir;
 u32 sDpadApplied;
 std::vector<u32> sDpadQueue;
 Uint64 sDpadNextStep;
+unsigned sDpadStepFrame;
 Uint64 sDpadRepeatAt;
 
 Mode sMode = kMenu;
@@ -179,7 +186,8 @@ bool sUsedTouch;
 bool sTouched;
 bool sUsedChecked;
 bool sVisible;
-Uint64 sTapAUntil; // a tap during a movie: A held until then
+Uint64 sTapAUntil; // a tap on the intro: A held until then, and until sTapAFrame
+unsigned sTapAFrame;
 SDL_Joystick* sPad;
 SDL_Haptic* sHaptic;
 bool sHapticTried;
@@ -405,6 +413,7 @@ void ReleaseAll()
     sDpadDir = sDpadApplied = 0;
     sDpadQueue.clear();
     sTapAUntil = 0;
+    sTapAFrame = 0;
 }
 
 void EndFinger(Finger& f)
@@ -471,6 +480,7 @@ void StartFinger(const SDL_TouchFingerEvent& t)
                 if (sButtons[i].mFingers++ == 0)
                 {
                     sButtons[i].mPressedAt = SDL_GetTicks();
+                    sButtons[i].mPressedFrame = port_FrameCount();
                     Tick();
                 }
                 return;
@@ -508,7 +518,8 @@ void StartFinger(const SDL_TouchFingerEvent& t)
         // A tap skips the intro as A does: a click does not.
         if (!port_GameRunning() && gFrontend && gFrontend->mCurrentPageIdx == MENUPAGE_PLAY_INTRO)
         {
-            sTapAUntil = SDL_GetTicks() + kMinPressMs * 2;
+            sTapAUntil = SDL_GetTicks() + kMinPressMs;
+            sTapAFrame = port_FrameCount() + kMinPressFrames;
         }
     }
     else
@@ -795,11 +806,13 @@ void Update()
         sVisible = visible;
     }
     const Uint64 now = SDL_GetTicks();
-    if (!sDpadQueue.empty() && now >= sDpadNextStep)
+    const unsigned frame = port_FrameCount();
+    if (!sDpadQueue.empty() && now >= sDpadNextStep && (frame >= sDpadStepFrame || now >= sDpadNextStep + kMaxPressWaitMs))
     {
         sDpadApplied = sDpadQueue.front();
         sDpadQueue.erase(sDpadQueue.begin());
         sDpadNextStep = now + kDpadStepMs;
+        sDpadStepFrame = frame + kMinPressFrames;
     }
     if (sDpadDir && now >= sDpadRepeatAt)
     {
@@ -807,11 +820,15 @@ void Update()
         DpadPush(sDpadDir);
         sDpadRepeatAt = now + kDpadRepeatMs;
     }
-    u32 buttons = sDpadApplied | (now < sTapAUntil ? kA : 0);
+    const bool tapA = now < sTapAUntil || (frame < sTapAFrame && now < sTapAUntil - kMinPressMs + kMaxPressWaitMs);
+    u32 buttons = sDpadApplied | (tapA ? kA : 0);
     s32 axes[SDL_GAMEPAD_AXIS_COUNT] = {};
     for (s32 i = 0; i < kNumButtons; i++)
     {
-        const bool down = sButtons[i].mFingers > 0 || (sButtons[i].mPressedAt && now < sButtons[i].mPressedAt + kMinPressMs);
+        const bool down = sButtons[i].mFingers > 0 ||
+                          (sButtons[i].mPressedAt && (now < sButtons[i].mPressedAt + kMinPressMs ||
+                                                      (frame < sButtons[i].mPressedFrame + kMinPressFrames &&
+                                                       now < sButtons[i].mPressedAt + kMaxPressWaitMs)));
         if (down && kButtons[i].mAxis >= 0)
         {
             axes[kButtons[i].mAxis] = 32767;
