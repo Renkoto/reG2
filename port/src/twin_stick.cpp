@@ -22,10 +22,13 @@
 #include "winmain.hpp"
 
 #if defined(GTA2_PORT_SDL)
+#include <SDL3/SDL.h>
 bool port_TwinStickInput(float* pMoveX, float* pMoveY, float* pAimX, float* pAimY);
 void port_MousePos(float* pX, float* pY);
 void port_DrawReticle(f32 x, f32 y, f32 size, f32 alpha);
 bool port_LookFurther();
+bool port_PadMode();
+SDL_Gamepad* port_ActivePad();
 #endif
 
 namespace PortTwinStick
@@ -808,6 +811,15 @@ void AimTurret(Car* pCar)
 
 bool FreeAim(const Ped* pPed)
 {
+#if defined(GTA2_PORT_SDL)
+    // The touch controls' aiming stick (a virtual pad, android/ and web/) is too coarse for it: the lock stays.
+    SDL_Gamepad* pPad = port_PadMode() ? port_ActivePad() : NULL;
+    const char* pName = pPad ? SDL_GetGamepadName(pPad) : NULL;
+    if (pName && strcmp(pName, "Touch controls") == 0)
+    {
+        return false;
+    }
+#endif
     return pPed == OnFootPed();
 }
 
