@@ -42,7 +42,9 @@ android {
         targetSdk = 36
         versionName = reg2Version
         // x.y.z as xxyyzz, a release's number above the previous one's.
-        val parts = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)").find(reg2Version)?.destructured?.toList()?.map { it.toInt() } ?: listOf(0, 1, 0)
+        val parts = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)").find(reg2Version)?.destructured?.toList()?.map { it.toInt() }
+            ?: throw GradleException("reg2.version $reg2Version does not start with x.y.z")
+        if (parts[1] > 99 || parts[2] > 99) throw GradleException("reg2.version $reg2Version: y and z must be below 100")
         versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
         ndk {
             abiFilters += abi
@@ -55,6 +57,13 @@ android {
                     "-DGTA2_SETUP_DEPS_DIR=$deps",
                     "-DGTA2_VERSION=$reg2Version",
                 )
+                // Reproducible: no checkout or library path in the binaries.
+                val prefixMaps = listOf(
+                    "-ffile-prefix-map=${rootProject.file("../..").canonicalPath}=.",
+                    "-ffile-prefix-map=${File(deps).canonicalPath}=/deps",
+                )
+                cFlags += prefixMaps
+                cppFlags += prefixMaps
                 targets += "gta2"
             }
         }
@@ -110,6 +119,12 @@ android {
 
     lint {
         abortOnError = false
+    }
+
+    // No dependency metadata block (encrypted for Google Play): F-Droid and reproducible builds refuse it.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

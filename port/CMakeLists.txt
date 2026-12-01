@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(gta2_port C CXX)
+if(ANDROID)
+    # Reproducible: the build folder, named after a hash of the checkout's path by Gradle, mapped away for every target.
+    add_compile_options(-ffile-prefix-map=${CMAKE_BINARY_DIR}=/build)
+endif()
 
 # Fork build: one executable from the game sources, clang, 32 or 64-bit.
 #   Windows (MinGW): cmake -S port -B build_port -G Ninja -DCMAKE_TOOLCHAIN_FILE=port/toolchain-mingw32-clang.cmake -DSDL3_DIR=...

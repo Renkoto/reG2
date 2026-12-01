@@ -11,7 +11,8 @@ setup and network code. No game data is included.
 | `app/src/main/java/org/reg2/GameActivity.java` | SDL's activity for the game |
 | `jni/start.cpp` | `libreg2start.so`, SDL's main library: the setup (`setup/`), then the game's `libmain.so` |
 | `../src/touch_controls.cpp` | The on-screen controls, drawn by the renderer |
-| `../../.github/workflows/android.yml` | The CI build: debug and release APKs as an artifact |
+| `../../.github/workflows/android.yml` | The CI build: debug and release APKs as an artifact, and a release's signed APK |
+| `../../fastlane/metadata/android/` | The store texts and images that F-Droid and other clients read |
 
 ## Build
 
@@ -27,9 +28,45 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 `reg2.deps` (the libraries' prefix) can also go in `port/android/local.properties` or `REG2_ANDROID_DEPS`;
-`reg2.version` sets the version (`0.1.0-dev` by default). The debug APK's native code is built with optimisations
+`reg2.version` sets the version (`0.1.0-dev` by default): `versionName` is that version and `versionCode`
+x × 10000 + y × 100 + z for x.y.z, so y and z stay below 100. The debug APK's native code is built with optimisations
 (`RelWithDebInfo`). A signed release APK: `assembleRelease` with `REG2_KEYSTORE`, `REG2_KEYSTORE_PASSWORD`,
 `REG2_KEY_ALIAS` and `REG2_KEY_PASSWORD` set; without them it is left unsigned.
+
+The release APK is meant to be reproducible: the same commit, tools and libraries give the same unsigned contents in any
+folder (the compilers map the checkout's and the libraries' paths away, and the APK has no dependency metadata block),
+so a store such as F-Droid can rebuild it and publish it with our signature.
+
+## Releases
+
+A release (`release.yml`, run by hand with a version x.y.z) tags the commit and runs `port.yml` on the tag, which
+calls `android.yml` to build the release APK of that version, signed, as `reG2-android-arm64-v8a.apk` in the draft
+release. Without the signing secrets that job fails, and so does the release. The name has no version, so
+`https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk` stays valid, and
+Obtainium finds the APK with the filter `reG2-android-arm64-v8a\.apk`.
+
+Before a release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (for 0.8.0, `800.txt`): a few
+lines that F-Droid and Obtainium show as the release's changes.
+
+### Signing key (once)
+
+The key signs every release: keep the keystore and its passwords safe and backed up. An app signed with another key
+cannot update it.
+
+1. Make the keystore (a PKCS12 file; `keytool` comes with the JDK), and answer its questions:
+   ```bash
+   keytool -genkeypair -v -keystore reg2-release.p12 -storetype PKCS12 -alias reg2 -keyalg RSA -keysize 4096 \
+       -validity 10000
+   ```
+2. In the repository's *Settings > Secrets and variables > Actions*, add four repository secrets:
+   - `ANDROID_KEYSTORE_BASE64`: the keystore in base64, the output of `base64 -w0 reg2-release.p12`
+   - `ANDROID_KEYSTORE_PASSWORD`: the keystore's password
+   - `ANDROID_KEY_ALIAS`: `reg2`
+   - `ANDROID_KEY_PASSWORD`: the key's password (the keystore's, for a PKCS12 file)
+3. The certificate's fingerprint, for Obtainium or a store that checks it:
+   ```bash
+   keytool -list -v -keystore reg2-release.p12 -alias reg2 | grep SHA256
+   ```
 
 ## How it runs
 

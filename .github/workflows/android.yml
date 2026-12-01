@@ -1,17 +1,23 @@
 name: Android
 
-# The Android app (port/android): an arm64 APK of the game, its libraries built with the NDK. Not in the releases yet.
-# No game data is involved. Release signing takes the repository's secrets when they are set:
-#   ANDROID_KEYSTORE_BASE64 (the keystore, base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD;
-# without them the release APK is unsigned and only the debug APK installs.
+# The Android app (port/android): an arm64 APK of the game, its libraries built with the NDK. No game data is involved.
+# On a push: the debug APK, and the release APK signed when the repository has the secrets below, unsigned otherwise.
+# Called by port.yml on a release tag (release: true): the release APK only, versioned from the tag, signed with
+#   ANDROID_KEYSTORE_BASE64 (the keystore, base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
+# as reG2-android-arm64-v8a.apk; without them it fails rather than publish an unsigned APK.
 on:
   push:
     branches: ['main', 'port/**']
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ inputs.release && 'release' || 'build' }}
   cancel-in-progress: true
 
 permissions:
@@ -20,8 +26,28 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    env:
+      RELEASE: ${{ inputs.release && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Release checks
+        if: inputs.release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::The release APK needs the secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (port/android/README.md)"
+              exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" != tag ] || ! echo "$GITHUB_REF_NAME" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then
+              echo "::error::A release APK is built on a tag vx.y.z, not $GITHUB_REF_NAME"
+              exit 1
+          fi
+          echo "REG2_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
       - uses: actions/setup-java@v4
         with:
@@ -62,9 +88,33 @@ jobs:
           REG2_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           REG2_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           REG2_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleDebug assembleRelease -Preg2.deps="$RUNNER_TEMP/android/prefix"
+        run: |
+          if [ -n "$RELEASE" ]; then
+              ./gradlew --no-daemon assembleRelease -Preg2.version="$REG2_VERSION" -Preg2.deps="$RUNNER_TEMP/android/prefix"
+          else
+              ./gradlew --no-daemon assembleDebug assembleRelease -Preg2.deps="$RUNNER_TEMP/android/prefix"
+          fi
+
+      - name: Release APK
+        if: inputs.release
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          APK=$RUNNER_TEMP/out/reG2-android-arm64-v8a.apk
+          cp port/android/app/build/outputs/apk/release/app-release.apk "$APK"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | head -n 1
 
       - uses: actions/upload-artifact@v4
+        if: inputs.release
+        with:
+          name: reG2-android-arm64-v8a
+          path: ${{ runner.temp }}/out/reG2-android-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.release }}
         with:
           name: reG2-android
           path: |
