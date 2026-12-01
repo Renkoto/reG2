@@ -76,6 +76,10 @@ add_compile_options(
     -fno-strict-aliasing -fwrapv -ftrivial-auto-var-init=zero -fno-delete-null-pointer-checks -fno-autolink ${warning_flags}
     -Wno-address-of-temporary -Wno-c++11-narrowing)
 add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NON_CONFORMING_SWPRINTFS GTA2_PORT)
+if(ANDROID)
+    # The NDK's _FORTIFY_SOURCE=2 ends the game where it copies past a field into the next one, as the original did.
+    add_compile_options(-U_FORTIFY_SOURCE)
+endif()
 
 if(WIN32 AND GTA2_PORT_DIRECTX)
     include_directories(${CMAKE_CURRENT_LIST_DIR}/include ${ROOT}/Source ${ROOT})

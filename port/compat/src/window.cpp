@@ -102,9 +102,6 @@ void Translate(const SDL_Event& e)
         case SDL_EVENT_WINDOW_RESTORED:
             Post(h, WM_SIZE, SIZE_RESTORED, MAKELPARAM(sMainWindow->mW, sMainWindow->mH));
             break;
-        case SDL_EVENT_DID_ENTER_BACKGROUND:
-            port_EnterBackground();
-            break;
         case SDL_EVENT_RENDER_DEVICE_RESET:
             port_RecoverGLContext();
             break;

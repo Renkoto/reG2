@@ -153,6 +153,19 @@ static void OnCrash(int sig, siginfo_t* info, void*)
 }
 #endif
 
+#if defined(__ANDROID__)
+// SDL sends the background events from the game's thread, then stops it until the app comes back: the game is paused
+// and its settings written here, before that stop. Called for every event as it is queued.
+static bool OnAppEvent(void*, SDL_Event* e)
+{
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND)
+    {
+        port_EnterBackground();
+    }
+    return true;
+}
+#endif
+
 void port_InstallCrashReport()
 {
     // Android writes its own report of a crash (a tombstone, and the backtrace in logcat).
@@ -232,6 +245,9 @@ int main(int argc, char** argv)
             SDL_GetCurrentVideoDriver());
     port_RegisterRenderer();
     port_InitTestInput();
+#if defined(__ANDROID__)
+    SDL_AddEventWatch(OnAppEvent, NULL);
+#endif
 
     const int result = WinMain(reinterpret_cast<HINSTANCE>(1), NULL, &cmdLine[0], SW_SHOWNORMAL);
 #if defined(__EMSCRIPTEN__)

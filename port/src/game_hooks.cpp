@@ -8,6 +8,9 @@
 #include "settings.hpp"
 #include "net_hooks.hpp"
 #include <dinput.h>
+#if defined(GTA2_PORT_SDL)
+    #include <SDL3/SDL.h>
+#endif
 
 bool port_GameRunning()
 {
@@ -182,5 +185,6 @@ void port_EnterBackground()
         PortPauseMenu::HandleKey(DIK_ESCAPE, pPlayer);
     }
     port_FlushRegistry();
+    SDL_Log("In the background: %s, settings written", pPlayer ? "game paused" : "no game");
 }
 #endif

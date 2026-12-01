@@ -108,6 +108,7 @@ struct Button
     f32 mTop;
     f32 mSize;
 };
+const f32 kPauseTop = 0.21f;
 const Button kButtons[] = {
     {kAttackLabel, kA, -1, kOnClassic, 24, 28, 0, 92},
     {kJumpLabel, kB, -1, kOnClassic, 132, 22, 0, 68},
@@ -125,7 +126,7 @@ const Button kButtons[] = {
     {kHornLabel, kX, -1, kOnCar, 236, 30, 0, 56},
     {kExitLabel, kY, -1, kOnCar, 104, 210, 0, 60},
     // Under the HUD's money, hearts and weapon, which take the top fifth of the right edge.
-    {kPauseLabel, kStart, -1, kInGame, 16, -1, 0.21f, 56},
+    {kPauseLabel, kStart, -1, kInGame, 16, -1, kPauseTop, 56},
     {kOkLabel, kA, -1, kOnMenu, 18, 22, 0, 84},
     {kBackLabel, kB, -1, kOnMenu, 28, 128, 0, 64},
 };
@@ -222,6 +223,8 @@ void MakeLayout()
     l.mTop = SDL_max(0.0f, (safe.y - l.mWindowY) / l.mWindowScale);
     l.mRight = SDL_min(static_cast<f32>(frameW), (safe.x + safe.w - l.mWindowX) / l.mWindowScale);
     l.mBottom = SDL_min(static_cast<f32>(frameH), (safe.y + safe.h - l.mWindowY) / l.mWindowScale);
+    // No larger than the screen's height holds without overlaps: the right column (284 units) under the pause button.
+    l.mUnit = SDL_min(l.mUnit, (l.mBottom - l.mTop) * (1.0f - kPauseTop) / 284.0f);
 }
 
 // A button's centre and radius in frame pixels.
