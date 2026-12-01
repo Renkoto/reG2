@@ -1,4 +1,5 @@
 #include "gl_renderer.hpp"
+#include <algorithm>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -118,7 +119,6 @@ const char* kSceneFS =
     "uniform float uSampleShift;\n"
     "uniform int uAdditive;\n"
     "uniform int uPerPixel;\n"
-    "uniform int uNumLights;\n"
     "uniform vec3 uAmbient;\n"
     "vec3 gHaze;\n"
     "uniform float uUnlitAmbient;\n"
@@ -129,6 +129,11 @@ const char* kSceneFS =
     "    vec4 uLightCol[MAX_LIGHTS];\n" // rgb * brightness, the height it fades out above
     "    vec4 uLightDir[MAX_LIGHTS];\n" // beam direction xy, width, 1 for a beam
     "};\n"
+    // The lights binned in LIGHT_GRID cells a side over the lights' extent (GLRenderer::BinLights): per cell its first
+    // index in uLightIndex and how many, each list in the lights' order.
+    "uniform highp usampler2D uLightCell;\n"
+    "uniform highp usampler2D uLightIndex;\n"
+    "uniform vec4 uLightGrid;\n" // origin xy, cells per block xy
     "in vec4 vCol;\n"
     "in vec2 vUV;\n"
     "in vec3 vWorld;\n"
@@ -150,8 +155,12 @@ const char* kSceneFS =
     "    vec3 acc = vec3(0.0);\n"
     "    vec3 spots = vec3(0.0);\n"
     "    gHaze = vec3(0.0);\n"
-    "    for (int i = 0; i < uNumLights; i++)\n"
+    "    ivec2 cell = ivec2(floor((vWorld.xy - uLightGrid.xy) * uLightGrid.zw));\n"
+    "    if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, ivec2(LIGHT_GRID)))) return vec3(0.0);\n"
+    "    uvec2 range = texelFetch(uLightCell, cell, 0).rg;\n"
+    "    for (uint k = range.x; k < range.x + range.y; k++)\n"
     "    {\n"
+    "        int i = int(texelFetch(uLightIndex, ivec2(int(k % uint(LIGHT_INDEX_WIDTH)), int(k / uint(LIGHT_INDEX_WIDTH))), 0).r);\n"
     "        vec3 d = vWorld - uLightPos[i].xyz;\n"
     "        float d2 = dot(d, d);\n"
     "        float r = uLightPos[i].w;\n"
@@ -375,6 +384,11 @@ const s32 kMaxLights = 256;
 const s32 kAoSidesUnit = 2;
 const s32 kAoUpUnit = 3;
 const s32 kOcclusionUnit = 4;
+// The light grid's (BinLights): cells a side, its two textures' units, the index texture's width.
+const s32 kLightGrid = 32;
+const s32 kLightCellUnit = 5;
+const s32 kLightIndexUnit = 6;
+const s32 kLightIndexWidth = 1024;
 const u32 kStateMipmap = 1u << 31; // the batch's texture has mip levels and is filtered
 const GLenum kTextureMaxAnisotropy = 0x84FE;
 const GLenum kMaxTextureMaxAnisotropy = 0x84FF;
@@ -545,7 +559,9 @@ GLuint GLRenderer::CompileSceneProgram()
     }
     for (s32 i = 0; i < numTries; i++)
     {
-        const std::string fs = "#define MAX_LIGHTS " + std::to_string(tries[i]) + "\n" + kSceneFS;
+        const std::string fs = "#define MAX_LIGHTS " + std::to_string(tries[i]) + "\n#define LIGHT_GRID " +
+                               std::to_string(kLightGrid) + "\n#define LIGHT_INDEX_WIDTH " + std::to_string(kLightIndexWidth) +
+                               "\n" + kSceneFS;
         const char* pError = "";
         if (GLuint prog = CompileProgram(kSceneVS, fs.c_str(), &pError))
         {
@@ -610,6 +626,10 @@ bool GLRenderer::Init(GLFuncs::Loader loader, const char** ppError)
         gl.glUniformBlockBinding(mProgram, gl.glGetUniformBlockIndex(mProgram, "Lights"), 0);
         gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uAoSides"), kAoSidesUnit);
         gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uAoUp"), kAoUpUnit);
+        gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uLightCell"), kLightCellUnit);
+        gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uLightIndex"), kLightIndexUnit);
+        mUniLightGrid = gl.glGetUniformLocation(mProgram, "uLightGrid");
+        CreateLightGrid();
         mUniAoGrid = gl.glGetUniformLocation(mProgram, "uAoGrid");
         mUniAo = gl.glGetUniformLocation(mProgram, "uAo");
         mUniAoDebug = gl.glGetUniformLocation(mProgram, "uAoDebug");
@@ -763,6 +783,9 @@ void GLRenderer::Shutdown()
     gl.glDeleteSamplers(1, &mSamplerLinear);
     gl.glDeleteBuffers(1, &mVbo);
     gl.glDeleteBuffers(1, &mLightUbo);
+    gl.glDeleteTextures(1, &mLightCellTex);
+    gl.glDeleteTextures(1, &mLightIndexTex);
+    mLightCellTex = mLightIndexTex = 0;
     gl.glDeleteVertexArrays(1, &mVao);
     gl.glDeleteProgram(mScene[0].mId);
     if (mScene[1].mId != mScene[0].mId)
@@ -1226,6 +1249,106 @@ void GLRenderer::ApplyClip()
                  (GLsizei)((mClip[3] - mClip[1]) * sy));
 }
 
+void GLRenderer::CreateLightGrid()
+{
+    GLuint* pTex[2] = {&mLightCellTex, &mLightIndexTex};
+    for (int i = 0; i < 2; i++)
+    {
+        gl.glGenTextures(1, pTex[i]);
+        gl.glActiveTexture(GL_TEXTURE0 + (i ? kLightIndexUnit : kLightCellUnit));
+        gl.glBindTexture(GL_TEXTURE_2D, *pTex[i]);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gl.glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    }
+    // Every light in every cell at most.
+    const s32 rows = kMaxLights * kLightGrid * kLightGrid / kLightIndexWidth;
+    mLightCells.assign((size_t)kLightGrid * kLightGrid * 2, 0);
+    mLightIndices.assign((size_t)kLightIndexWidth * rows, 0);
+    gl.glActiveTexture(GL_TEXTURE0 + kLightCellUnit);
+    gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_RG32UI, kLightGrid, kLightGrid, 0, GL_RG_INTEGER, GL_UNSIGNED_INT, &mLightCells[0]);
+    gl.glActiveTexture(GL_TEXTURE0 + kLightIndexUnit);
+    gl.glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, kLightIndexWidth, rows, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, &mLightIndices[0]);
+    gl.glActiveTexture(GL_TEXTURE0);
+    mLightGrid[0] = mLightGrid[1] = mLightGrid[2] = mLightGrid[3] = 0.0f;
+}
+
+// Each grid cell's lights: those whose reach (a square round the sphere's disc, a little wider for the fragments'
+// rounding) overlaps it, in their order, so that a pixel sums the same lights in the same order as over all of them.
+void GLRenderer::BinLights(const RLight* pLights, s32 count)
+{
+    if (!mLightCellTex)
+    {
+        return;
+    }
+    const f32 kMargin = 0.01f;
+    f32 x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+    for (s32 i = 0; i < count; i++)
+    {
+        const RLight& l = pLights[i];
+        const f32 r = l.radius + kMargin;
+        x0 = i ? std::min(x0, l.x - r) : l.x - r;
+        y0 = i ? std::min(y0, l.y - r) : l.y - r;
+        x1 = i ? std::max(x1, l.x + r) : l.x + r;
+        y1 = i ? std::max(y1, l.y + r) : l.y + r;
+    }
+    const f32 sx = count ? kLightGrid / std::max(x1 - x0, 1e-3f) : 0.0f;
+    const f32 sy = count ? kLightGrid / std::max(y1 - y0, 1e-3f) : 0.0f;
+    const auto cellOf = [](f32 v) { return v < 0.0f ? 0 : (v >= kLightGrid ? kLightGrid - 1 : (s32)v); };
+    u32* pCells = &mLightCells[0];
+    memset(pCells, 0, mLightCells.size() * sizeof(u32));
+    for (int pass = 0; pass < 2; pass++)
+    {
+        for (s32 i = 0; i < count; i++)
+        {
+            const RLight& l = pLights[i];
+            const f32 r = l.radius + kMargin;
+            const s32 cx0 = cellOf((l.x - r - x0) * sx), cx1 = cellOf((l.x + r - x0) * sx);
+            const s32 cy0 = cellOf((l.y - r - y0) * sy), cy1 = cellOf((l.y + r - y0) * sy);
+            for (s32 cy = cy0; cy <= cy1; cy++)
+            {
+                for (s32 cx = cx0; cx <= cx1; cx++)
+                {
+                    u32* pCell = &pCells[(cy * kLightGrid + cx) * 2];
+                    if (pass == 0)
+                    {
+                        pCell[1]++;
+                    }
+                    else
+                    {
+                        mLightIndices[pCell[0] + pCell[1]++] = (u8)i;
+                    }
+                }
+            }
+        }
+        if (pass == 0)
+        {
+            // Each cell's first index, then its count again from 0 for the second pass.
+            u32 start = 0;
+            for (s32 c = 0; c < kLightGrid * kLightGrid; c++)
+            {
+                pCells[c * 2] = start;
+                start += pCells[c * 2 + 1];
+                pCells[c * 2 + 1] = 0;
+            }
+        }
+    }
+    const u32 total = pCells[(kLightGrid * kLightGrid - 1) * 2] + pCells[(kLightGrid * kLightGrid - 1) * 2 + 1];
+    gl.glActiveTexture(GL_TEXTURE0 + kLightCellUnit);
+    gl.glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kLightGrid, kLightGrid, GL_RG_INTEGER, GL_UNSIGNED_INT, pCells);
+    if (total)
+    {
+        gl.glActiveTexture(GL_TEXTURE0 + kLightIndexUnit);
+        gl.glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kLightIndexWidth, (total + kLightIndexWidth - 1) / kLightIndexWidth,
+                           GL_RED_INTEGER, GL_UNSIGNED_BYTE, &mLightIndices[0]);
+    }
+    gl.glActiveTexture(GL_TEXTURE0);
+    mLightGrid[0] = x0;
+    mLightGrid[1] = y0;
+    mLightGrid[2] = sx;
+    mLightGrid[3] = sy;
+}
+
 void GLRenderer::SetLights(const RLight* pLights, s32 count, const f32* pAmbient, f32 unlitAmbient)
 {
     if (!mReady)
@@ -1255,6 +1378,7 @@ void GLRenderer::SetLights(const RLight* pLights, s32 count, const f32* pAmbient
     {
         gl.glBindBuffer(GL_UNIFORM_BUFFER, mLightUbo);
         gl.glBufferSubData(GL_UNIFORM_BUFFER, 0, max * 48, data);
+        BinLights(pLights, count);
     }
     mNumLights = count;
     mAmbient[0] = pAmbient[0], mAmbient[1] = pAmbient[1], mAmbient[2] = pAmbient[2];
@@ -1365,6 +1489,7 @@ void GLRenderer::ApplyState(u32 state)
         gl.glUniform1i(sp.mAdditive, (state & RS_BLEND_ADD) ? (mTargetsShadows ? 2 : 1) : 0);
         gl.glUniform1i(sp.mPerPixel, mOptions.mPerPixelLighting ? 1 : 0);
         gl.glUniform1i(sp.mNumLights, mNumLights);
+        gl.glUniform4f(mUniLightGrid, mLightGrid[0], mLightGrid[1], mLightGrid[2], mLightGrid[3]);
         gl.glUniform3f(sp.mAmbient, mAmbient[0], mAmbient[1], mAmbient[2]);
         gl.glUniform1f(sp.mUnlitAmbient, mUnlitAmbient);
         gl.glUniform1i(sp.mShadow, (state & RS_SHADOW) ? 1 : 0);

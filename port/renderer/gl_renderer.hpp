@@ -162,6 +162,15 @@ class GLRenderer : public IRenderer
     int mActiveScene;
     GLuint mProgram; // enhanced scene program, 0 if none could be built
     GLuint CompileSceneProgram();
+    // The lights binned in a grid over their extent, for the per pixel lighting (kSceneFS's LightSum).
+    void CreateLightGrid();
+    void BinLights(const RLight* pLights, s32 count);
+    GLuint mLightCellTex = 0;
+    GLuint mLightIndexTex = 0;
+    GLint mUniLightGrid = -1;
+    f32 mLightGrid[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::vector<u32> mLightCells;
+    std::vector<u8> mLightIndices;
     s32 mMaxLights = 0;
     const char* mLightsError = "";
     GLuint mPresentProgram;
