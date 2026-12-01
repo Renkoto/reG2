@@ -10,6 +10,7 @@
 #include <string.h>
 #include <string>
 #include "port_platform.hpp"
+#include "../../renderer/gl_context.hpp"
 #include "../../setup/setup.hpp"
 #include "../../src/net_hooks.hpp" // gPortIdleHook, gPortServer
 #if defined(__ANDROID__)
@@ -195,6 +196,10 @@ HWND WINAPI CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD
 #endif
     const SDL_WindowFlags flags =
         port_Headless() ? SDL_WINDOW_HIDDEN : SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | density;
+    if (!port_Headless())
+    {
+        SetGLWindowAttributes();
+    }
     SDL_Window* pSdl = SDL_CreateWindow(title, windowW, windowH, flags);
     if (!pSdl)
     {

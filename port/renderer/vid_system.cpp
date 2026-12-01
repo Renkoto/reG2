@@ -239,9 +239,9 @@ bool VidSystem::RecoverContext()
         return false;
     }
     // The lost context's objects are gone with it: deleted with no context current, their names cannot hit the new one's.
+    mContext->AdoptCurrent();
     mContext->ReleaseCurrent();
     mRenderer.Shutdown();
-    mContext->AdoptCurrent();
     mContext->MakeCurrent();
     const char* error = "";
     if (!mRenderer.Init(LoadGL, &error))
