@@ -557,6 +557,15 @@ VID_EXPORT s32 GTA2_CC Vid_SetMode(SVideo* pVideo, HWND hWnd, s32 modeId)
             return 1;
         }
         port_ApplyVsync();
+        const GLRenderer& renderer = pSys->Renderer();
+        if (renderer.MaxLights() == 0)
+        {
+            SDL_Log("OpenGL: no enhanced scene program, the original's rendering only: %s", renderer.LightsError());
+        }
+        else if (renderer.MaxLights() < 256)
+        {
+            SDL_Log("OpenGL: %d dynamic lights at most, the driver's limit", renderer.MaxLights());
+        }
     }
     pSys->SetMode(modeId, w, h);
     SDL_Log("Vid_SetMode %d: done", modeId);

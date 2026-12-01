@@ -78,6 +78,10 @@ class GLRenderer : public IRenderer
     void SetOptions(const RenderOptions& options);
     // The most samples per pixel the render target can have (MSAA).
     s32 MaxSamples() const { return mMaxSamples; }
+    // The lights the enhanced scene program takes (256 at most); 0 if it could not be built, the original's
+    // rendering then, and why.
+    s32 MaxLights() const { return mMaxLights; }
+    const char* LightsError() const { return mLightsError; }
 
     // IRenderer
     RTexture* CreateTexture();
@@ -156,7 +160,10 @@ class GLRenderer : public IRenderer
     };
     SceneProgram mScene[2];
     int mActiveScene;
-    GLuint mProgram; // enhanced scene program
+    GLuint mProgram; // enhanced scene program, 0 if none could be built
+    GLuint CompileSceneProgram();
+    s32 mMaxLights = 0;
+    const char* mLightsError = "";
     GLuint mPresentProgram;
     GLint mUniGamma;
     GLint mUniFlipY;

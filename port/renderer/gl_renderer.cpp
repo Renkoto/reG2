@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 
 
 namespace
@@ -124,9 +125,9 @@ const char* kSceneFS =
     "uniform int uShadow;\n"
     "layout(std140) uniform Lights\n"
     "{\n"
-    "    vec4 uLightPos[256];\n" // xyz, radius
-    "    vec4 uLightCol[256];\n" // rgb * brightness, the height it fades out above
-    "    vec4 uLightDir[256];\n" // beam direction xy, width, 1 for a beam
+    "    vec4 uLightPos[MAX_LIGHTS];\n" // xyz, radius
+    "    vec4 uLightCol[MAX_LIGHTS];\n" // rgb * brightness, the height it fades out above
+    "    vec4 uLightDir[MAX_LIGHTS];\n" // beam direction xy, width, 1 for a beam
     "};\n"
     "in vec4 vCol;\n"
     "in vec2 vUV;\n"
@@ -498,6 +499,10 @@ GLuint GLRenderer::CompileProgram(const char* vs, const char* fs, const char** p
         {
             gl.glGetShaderInfoLog(shaders[i], sizeof(log), NULL, log);
             *ppError = log;
+            for (int j = 0; j <= i; j++)
+            {
+                gl.glDeleteShader(shaders[j]);
+            }
             return 0;
         }
     }
@@ -513,9 +518,44 @@ GLuint GLRenderer::CompileProgram(const char* vs, const char* fs, const char** p
     {
         gl.glGetProgramInfoLog(prog, sizeof(log), NULL, log);
         *ppError = log;
+        gl.glDeleteProgram(prog);
         return 0;
     }
     return prog;
+}
+
+// The enhanced scene program with as many lights as the driver takes, up to kMaxLights: the lights' uniform block
+// within GL_MAX_UNIFORM_BLOCK_SIZE, else within the fragment uniforms (some translators count the block there), else
+// fewer again. 0 if none compiles: mLightsError says why.
+GLuint GLRenderer::CompileSceneProgram()
+{
+    GLint blockBytes = 16384;
+    GLint fragmentVectors = 224;
+    gl.glGetIntegerv(GL_MAX_UNIFORM_BLOCK_SIZE, &blockBytes);
+    gl.glGetIntegerv(GL_MAX_FRAGMENT_UNIFORM_VECTORS, &fragmentVectors);
+    // Each light is 3 vec4s; the scene program's other uniforms take about 32 vectors.
+    const s32 byBlock = blockBytes / 48;
+    const s32 byVectors = (fragmentVectors - 32) / 3;
+    s32 tries[8];
+    s32 numTries = 0;
+    tries[numTries++] = byBlock < kMaxLights ? byBlock : kMaxLights;
+    for (s32 n = byVectors < tries[0] ? byVectors : tries[0] / 2; n >= 8 && numTries < 8; n /= 2)
+    {
+        tries[numTries++] = n;
+    }
+    for (s32 i = 0; i < numTries; i++)
+    {
+        const std::string fs = "#define MAX_LIGHTS " + std::to_string(tries[i]) + "\n" + kSceneFS;
+        const char* pError = "";
+        if (GLuint prog = CompileProgram(kSceneVS, fs.c_str(), &pError))
+        {
+            mMaxLights = tries[i];
+            return prog;
+        }
+        mLightsError = pError;
+    }
+    mMaxLights = 0;
+    return 0;
 }
 
 bool GLRenderer::Init(GLFuncs::Loader loader, const char** ppError)
@@ -528,9 +568,10 @@ bool GLRenderer::Init(GLFuncs::Loader loader, const char** ppError)
     }
 
     mScene[0].mId = CompileProgram(kFaithfulVS, kFaithfulFS, ppError);
-    mScene[1].mId = mScene[0].mId ? CompileProgram(kSceneVS, kSceneFS, ppError) : 0;
-    mProgram = mScene[1].mId;
-    mPresentProgram = mProgram ? CompileProgram(kPresentVS, kPresentFS, ppError) : 0;
+    mProgram = mScene[0].mId ? CompileSceneProgram() : 0;
+    // Without it, the original's rendering: no per pixel lighting, bloom, soft shadows or ambient occlusion.
+    mScene[1].mId = mProgram ? mProgram : mScene[0].mId;
+    mPresentProgram = mScene[0].mId ? CompileProgram(kPresentVS, kPresentFS, ppError) : 0;
     mDownProgram = mPresentProgram ? CompileProgram(kPresentVS, kDownFS, ppError) : 0;
     mBlurProgram = mDownProgram ? CompileProgram(kPresentVS, kBlurFS, ppError) : 0;
     mComposeProgram = mBlurProgram ? CompileProgram(kPresentVS, kComposeFS, ppError) : 0;
@@ -563,13 +604,16 @@ bool GLRenderer::Init(GLFuncs::Loader loader, const char** ppError)
     mUniDownTexel = gl.glGetUniformLocation(mDownProgram, "uTexel");
     mUniBlurStep = gl.glGetUniformLocation(mBlurProgram, "uStep");
     mUniBloomIntensity = gl.glGetUniformLocation(mComposeProgram, "uIntensity");
-    gl.glUseProgram(mProgram);
-    gl.glUniformBlockBinding(mProgram, gl.glGetUniformBlockIndex(mProgram, "Lights"), 0);
-    gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uAoSides"), kAoSidesUnit);
-    gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uAoUp"), kAoUpUnit);
-    mUniAoGrid = gl.glGetUniformLocation(mProgram, "uAoGrid");
-    mUniAo = gl.glGetUniformLocation(mProgram, "uAo");
-    mUniAoDebug = gl.glGetUniformLocation(mProgram, "uAoDebug");
+    if (mProgram)
+    {
+        gl.glUseProgram(mProgram);
+        gl.glUniformBlockBinding(mProgram, gl.glGetUniformBlockIndex(mProgram, "Lights"), 0);
+        gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uAoSides"), kAoSidesUnit);
+        gl.glUniform1i(gl.glGetUniformLocation(mProgram, "uAoUp"), kAoUpUnit);
+        mUniAoGrid = gl.glGetUniformLocation(mProgram, "uAoGrid");
+        mUniAo = gl.glGetUniformLocation(mProgram, "uAo");
+        mUniAoDebug = gl.glGetUniformLocation(mProgram, "uAoDebug");
+    }
     GLuint posts[4] = {mPresentProgram, mDownProgram, mBlurProgram, mComposeProgram};
     for (int i = 0; i < 4; i++)
     {
@@ -584,7 +628,7 @@ bool GLRenderer::Init(GLFuncs::Loader loader, const char** ppError)
 
     gl.glGenBuffers(1, &mLightUbo);
     gl.glBindBuffer(GL_UNIFORM_BUFFER, mLightUbo);
-    gl.glBufferData(GL_UNIFORM_BUFFER, kMaxLights * 3 * 16, NULL, GL_DYNAMIC_DRAW);
+    gl.glBufferData(GL_UNIFORM_BUFFER, (mMaxLights ? mMaxLights : 1) * 3 * 16, NULL, GL_DYNAMIC_DRAW);
     gl.glBindBufferBase(GL_UNIFORM_BUFFER, 0, mLightUbo);
 
     gl.glGenVertexArrays(1, &mVao);
@@ -721,7 +765,10 @@ void GLRenderer::Shutdown()
     gl.glDeleteBuffers(1, &mLightUbo);
     gl.glDeleteVertexArrays(1, &mVao);
     gl.glDeleteProgram(mScene[0].mId);
-    gl.glDeleteProgram(mScene[1].mId);
+    if (mScene[1].mId != mScene[0].mId)
+    {
+        gl.glDeleteProgram(mScene[1].mId);
+    }
     gl.glDeleteProgram(mPresentProgram);
     gl.glDeleteProgram(mDownProgram);
     gl.glDeleteProgram(mBlurProgram);
@@ -730,8 +777,16 @@ void GLRenderer::Shutdown()
     mReady = false;
 }
 
-void GLRenderer::SetOptions(const RenderOptions& options)
+void GLRenderer::SetOptions(const RenderOptions& asked)
 {
+    RenderOptions options = asked;
+    if (mReady && !mProgram)
+    {
+        // Bloom and soft shadows read what the enhanced scene program writes.
+        options.mBloom = 0.0f;
+        options.mPerPixelLighting = false;
+        options.mSoftShadows = false;
+    }
     const bool targetsChanged = options.mTrueColour != mOptions.mTrueColour || (options.mBloom > 0.0f) != (mOptions.mBloom > 0.0f) ||
                                 options.mMsaa != mOptions.mMsaa || options.mSoftShadows != mOptions.mSoftShadows;
     Flush();
@@ -1178,24 +1233,29 @@ void GLRenderer::SetLights(const RLight* pLights, s32 count, const f32* pAmbient
         return;
     }
     Flush();
-    if (count > kMaxLights)
+    if (count > mMaxLights)
     {
-        count = kMaxLights;
+        count = mMaxLights;
     }
+    // The block's three arrays, each mMaxLights long.
     static f32 data[kMaxLights * 12];
+    const s32 max = mMaxLights;
     memset(data, 0, sizeof(data));
     for (s32 i = 0; i < count; i++)
     {
         const RLight& l = pLights[i];
         f32* pos = &data[i * 4];
-        f32* col = &data[kMaxLights * 4 + i * 4];
+        f32* col = &data[max * 4 + i * 4];
         pos[0] = l.x, pos[1] = l.y, pos[2] = l.z, pos[3] = l.radius;
         col[0] = l.r, col[1] = l.g, col[2] = l.b, col[3] = l.ceiling;
-        f32* dir = &data[kMaxLights * 8 + i * 4];
+        f32* dir = &data[max * 8 + i * 4];
         dir[0] = l.dx, dir[1] = l.dy, dir[2] = l.width, dir[3] = l.beam;
     }
-    gl.glBindBuffer(GL_UNIFORM_BUFFER, mLightUbo);
-    gl.glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(data), data);
+    if (max > 0)
+    {
+        gl.glBindBuffer(GL_UNIFORM_BUFFER, mLightUbo);
+        gl.glBufferSubData(GL_UNIFORM_BUFFER, 0, max * 48, data);
+    }
     mNumLights = count;
     mAmbient[0] = pAmbient[0], mAmbient[1] = pAmbient[1], mAmbient[2] = pAmbient[2];
     mUnlitAmbient = unlitAmbient;
@@ -1362,7 +1422,7 @@ void GLRenderer::Flush()
         mBatch.clear();
         return;
     }
-    const int scene = (mOptions.mBloom > 0.0f || mOptions.mPerPixelLighting || mTargetsShadows || mAoStrength > 0.0f) ? 1 : 0;
+    const int scene = mProgram && (mOptions.mBloom > 0.0f || mOptions.mPerPixelLighting || mTargetsShadows || mAoStrength > 0.0f) ? 1 : 0;
     if (scene != mActiveScene)
     {
         mActiveScene = scene;
