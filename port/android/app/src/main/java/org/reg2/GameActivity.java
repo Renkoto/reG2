@@ -1,5 +1,6 @@
 package org.reg2;
 
+import android.content.pm.ApplicationInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.ErrnoException;
@@ -27,14 +28,27 @@ public class GameActivity extends SDLActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         if ("org.reg2.action.SETUP".equals(getIntent().getAction())) {
-            try {
-                Os.setenv("REG2_SETUP", "1", true);
-            } catch (ErrnoException e) {
-                Log.e("reG2", "REG2_SETUP: " + e);
+            setEnv("REG2_SETUP", "1");
+        }
+        // Debug builds: am start ... --es env.GTA2GL_STATS 120 sets the game's diagnostic variables (port/README.md).
+        Bundle extras = getIntent().getExtras();
+        if (extras != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            for (String key : extras.keySet()) {
+                if (key.startsWith("env.") && extras.getString(key) != null) {
+                    setEnv(key.substring(4), extras.getString(key));
+                }
             }
         }
         super.onCreate(savedInstanceState);
         preferFastestRefresh();
+    }
+
+    private static void setEnv(String name, String value) {
+        try {
+            Os.setenv(name, value, true);
+        } catch (ErrnoException e) {
+            Log.e("reG2", name + ": " + e);
+        }
     }
 
     // The display's fastest refresh at its current size: the game draws a frame per refresh up to its FRAME LIMIT.

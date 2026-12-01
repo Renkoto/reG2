@@ -57,6 +57,14 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 adb logcat -s SDL SDL/APP DEBUG AndroidRuntime    # the game's log lines, crashes
 ```
 
+The game's stdout and stderr go to logcat too, under `reG2`. A debug APK takes the game's diagnostic variables as
+`env.` extras, for example frame statistics every 120 frames and a present log with GPU times:
+
+```bash
+adb shell am start -n io.github.reG2_project.reG2/org.reg2.GameActivity --es env.GTA2GL_STATS 120 \
+    --es env.GTA2_PRESENT_LOG /sdcard/Android/data/io.github.reG2_project.reG2/files/present.log
+```
+
 An x86_64 emulator runs `-Preg2.abi=x86_64` builds (`deps.sh ... x86_64` first). Its default GLES translator takes
 76 dynamic lights of the renderer's 256 (the renderer fits the count to the driver); `-gpu swangle_indirect` (ANGLE)
 takes them all. Game data can be pushed straight into the game folder with `adb push`, or as a .zip into
