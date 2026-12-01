@@ -554,6 +554,24 @@ void MoveFinger(const SDL_TouchFingerEvent& t)
     }
 }
 
+// In a vehicle the stick steers from three fifths of the wheels' turn once past a quarter of its range (pad.cpp's
+// CarAnalog). A thumb on glass has no spring to feel the centre: by touch the steering starts further out, at
+// kSteerDeadZone, and grows with the square of the push from there.
+const f32 kSteerDeadZone = 0.35f;
+const f32 kPadSteerDeadZone = 0.26f; // just past the pad's 8192 of 32768
+
+f32 SteerAxis(f32 dx)
+{
+    const f32 d = fabsf(dx);
+    if (d < kSteerDeadZone)
+    {
+        return 0.0f;
+    }
+    const f32 u = SDL_min(1.0f, (d - kSteerDeadZone) / (1.0f - kSteerDeadZone));
+    const f32 axis = kPadSteerDeadZone + (1.0f - kPadSteerDeadZone) * u * u;
+    return dx < 0 ? -axis : axis;
+}
+
 void SendPad(u32 buttons, const s32* pAxes)
 {
     if (!sPad)
@@ -842,7 +860,7 @@ void Update()
     {
         if (sSticks[i].mOn)
         {
-            axes[i * 2] = static_cast<s32>(sSticks[i].mDx * 32767);
+            axes[i * 2] = static_cast<s32>((i == 0 && sMode == kCar ? SteerAxis(sSticks[i].mDx) : sSticks[i].mDx) * 32767);
             axes[i * 2 + 1] = static_cast<s32>(sSticks[i].mDy * 32767);
         }
     }
