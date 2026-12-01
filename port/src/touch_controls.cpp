@@ -602,8 +602,10 @@ void SendPad(u32 buttons, const s32* pAxes)
 // The labels in SDL's 8x8 debug font, white with a dark outline on clear, a row of kRowHeight pixels per line.
 const s32 kRowHeight = 10;
 const s32 kAtlasChars = 9;
+// The pause icon below the lines: the web page's (port/web/site/style.css), two bars 4 by 14 in 24, and a pixel of outline.
+const s32 kGlyphBox = 26;
 std::vector<u32> sText;
-s32 sTextW, sTextH;
+s32 sTextW, sTextH, sGlyphTop;
 s32 sRow[5][kNumLabels]; // each label's first row
 s32 sLines[5][kNumLabels];
 s32 sChars[5][kNumLabels][2];
@@ -630,7 +632,8 @@ void MakeText()
         }
     }
     sTextW = kAtlasChars * 8 + 2;
-    sTextH = static_cast<s32>(lines.size()) * kRowHeight;
+    sGlyphTop = static_cast<s32>(lines.size()) * kRowHeight;
+    sTextH = sGlyphTop + kGlyphBox;
     SDL_Surface* pSurface = SDL_CreateSurface(sTextW, sTextH, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* pRenderer = pSurface ? SDL_CreateSoftwareRenderer(pSurface) : NULL;
     if (!pRenderer)
@@ -656,6 +659,13 @@ void MakeText()
                 const f32 oy = pass ? 0 : (o == 2 ? -1.0f : o == 3 ? 1.0f : 0.0f);
                 SDL_RenderDebugText(pRenderer, 1 + ox, top + oy, line);
             }
+        }
+        for (s32 o = 0; o < (pass ? 1 : 4); o++)
+        {
+            const f32 ox = pass ? 0 : (o == 0 ? -1.0f : o == 1 ? 1.0f : 0.0f);
+            const f32 oy = pass ? 0 : (o == 2 ? -1.0f : o == 3 ? 1.0f : 0.0f);
+            const SDL_FRect bars[2] = {{7 + ox, sGlyphTop + 6 + oy, 4, 14}, {15 + ox, sGlyphTop + 6 + oy, 4, 14}};
+            SDL_RenderFillRects(pRenderer, bars, 2);
         }
     }
     SDL_FlushRenderer(pRenderer);
@@ -713,6 +723,16 @@ void Text(Label label, f32 x, f32 y, f32 room, f32 alpha)
 {
     if (sText.empty())
     {
+        return;
+    }
+    if (label == kPauseLabel)
+    {
+        f32 scale = room * 0.625f / kGlyphBox;
+        scale = scale >= 2.0f ? floorf(scale) : scale;
+        const f32 size = kGlyphBox * scale;
+        const f32 left = floorf(x - size / 2 + 0.5f), top = floorf(y - size / 2 + 0.5f);
+        Quad(kTextSlot, sTextW, sTextH, sText.data(), left, top, left + size, top + size, 0, static_cast<f32>(sGlyphTop) / sTextH,
+             static_cast<f32>(kGlyphBox) / sTextW, 1.0f, Rgba(0xFFFFFF, alpha), scale >= 2.0f);
         return;
     }
     const char* pCode = gText_0x14 ? strchr(kLanguageCodes, gText_0x14->mLangCode) : NULL;
