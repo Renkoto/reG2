@@ -113,6 +113,19 @@ public:
             return false;
         }
         port_SetWindowIcon(mWindow);
+#if defined(__ANDROID__)
+        // The window is the whole screen: the panel as large as fits, centred in what the system bars and cutout leave.
+        int outW = 0, outH = 0, winW = 0, winH = 0;
+        SDL_GetCurrentRenderOutputSize(mRenderer, &outW, &outH);
+        SDL_GetWindowSize(mWindow, &winW, &winH);
+        SDL_Rect safe = {0, 0, winW, winH};
+        SDL_GetWindowSafeArea(mWindow, &safe);
+        const float px = winW > 0 ? static_cast<float>(outW) / winW : 1.0f;
+        const float safeW = safe.w * px, safeH = safe.h * px;
+        mScale = fmaxf(1.0f, fminf(mScale, floorf(fminf(safeW * 0.9f / w, safeH * 0.9f / h))));
+        mX = (safe.x * px + (safeW - w * mScale) / 2) / mScale;
+        mY = (safe.y * px + (safeH - h * mScale) / 2) / mScale;
+#endif
         SDL_SetRenderScale(mRenderer, mScale, mScale);
         SDL_SetRenderVSync(mRenderer, 1);
         return true;
@@ -122,7 +135,7 @@ public:
 
     void Rect(float x, float y, float w, float h, Uint32 fill, Uint32 border)
     {
-        const SDL_FRect r = {x, y, w, h};
+        const SDL_FRect r = {mX + x, mY + y, w, h};
         Color(fill);
         SDL_RenderFillRect(mRenderer, &r);
         Color(border);
@@ -132,7 +145,7 @@ public:
     void Text(float x, float y, const std::string& s, Uint32 rgb)
     {
         Color(rgb);
-        SDL_RenderDebugText(mRenderer, x, y, s.c_str());
+        SDL_RenderDebugText(mRenderer, mX + x, mY + y, s.c_str());
     }
 
     // GTA2_SETUP_CAPTURE=<folder>: frames written there as BMP, for tests without a screen.
@@ -153,15 +166,18 @@ public:
 
 private:
     float mScale = 2.0f;
+    float mX = 0.0f, mY = 0.0f; // the panel's corner, in its pixels
     bool mVideo = false;
     SDL_Window* mWindow = NULL;
     SDL_Renderer* mRenderer = NULL;
 };
 
 // A native message box; buttons are numbered from 0, closing it (or no message box) gives escapeButton.
-int Ask(SDL_MessageBoxFlags flags, const std::string& message, const std::vector<const char*>& buttons,
+int Ask(SDL_MessageBoxFlags flags, const std::string& asked, const std::vector<const char*>& buttons,
         int returnButton, int escapeButton)
 {
+    // Without the folder's path (Where), a message may end in empty lines.
+    const std::string message = asked.substr(0, asked.find_last_not_of('\n') + 1);
     if (!EnvSet("GTA2_NO_MESSAGEBOX"))
     {
         std::vector<SDL_MessageBoxButtonData> data;
@@ -312,7 +328,6 @@ fs::path sStagedPath;
 InstallResult CopyToStage(const fs::path& source, Progress& progress)
 {
     InstallResult result;
-    progress.SetStatus("Reading your copy of GTA2...");
     SDL_IOStream* pIn = SDL_IOFromFile(PathToUtf8(source).c_str(), "rb");
     FILE* pOut = pIn ? OpenFile(sStagedPath, "wb") : NULL;
     if (!pOut)
@@ -399,6 +414,19 @@ std::string MusicMissing(const DataCheck& check)
            "or in the installer: choose one to add it.";
 }
 
+// Where the files go, after text, for the messages; nothing on Android, where the app's own folder means nothing to
+// the player.
+std::string Where(const char* text, const std::string& gameDir)
+{
+#if defined(__ANDROID__)
+    (void)text;
+    (void)gameDir;
+    return "";
+#else
+    return text + gameDir;
+#endif
+}
+
 // The source's report: 0 install, 1 choose another, 2 quit.
 int AskSource(const InstallResult& source, const std::string& gameDir)
 {
@@ -415,7 +443,7 @@ int AskSource(const InstallResult& source, const std::string& gameDir)
                                 : !check.mMovie ? "The intro movie was not found: the game starts without it.\n\n"
                                                 : "";
     return Ask(warning.empty() ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING,
-               text + warning + (source.mAddOnly ? "Install adds it to the game in:\n" : "Install copies it to:\n") + gameDir,
+               text + warning + Where(source.mAddOnly ? "Install adds it to the game in:\n" : "Install copies it to:\n", gameDir),
                {"Install", "Choose another...", "Quit"}, 0, 2);
 }
 
@@ -453,7 +481,7 @@ bool SetupLoop(const std::string& gameDir)
                                                      ? "Some of GTA2's essential game files are missing."
                                                      : "GTA2's game files were not found.") +
                                      "\n\nThis port does not include them. Give it your own copy: " + kSourceKinds +
-                                     ". The files are copied to:\n" + gameDir;
+                                     "." + Where(" The files are copied to:\n", gameDir);
 #if defined(__ANDROID__)
             // Android's file dialog picks files only: the buttons after the folder's, numbered as below; short, as the
             // dialog lays them out on one line.
@@ -482,7 +510,9 @@ bool SetupLoop(const std::string& gameDir)
         else if (path.empty())
         {
             const bool music = check.mMusicFound >= check.mMusicTotal;
-            const std::string text = "GTA2's game files are installed in:\n" + gameDir + "\n\n" + Report(check, true) + "\n" +
+            const std::string where = Where(" in:\n", gameDir);
+            const std::string text = "GTA2's game files are installed" + (where.empty() ? std::string(".") : where) + "\n\n" +
+                                     Report(check, true) + "\n" +
                                      (music ? kReplaceText : MusicMissing(check));
 #if defined(__ANDROID__)
             int choice = Ask(music ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING, text, {"Use a file...", "Play"}, 1, 1);
