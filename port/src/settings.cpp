@@ -8,6 +8,7 @@
 #include "Globals.hpp"
 #include "Hud.hpp"
 #include "TextTable.hpp"
+#include "cSampleManager.hpp"
 #include "debug.hpp"
 #include "map_0x370.hpp"
 #include "registry.hpp"
@@ -1464,6 +1465,11 @@ void Change(Id id, s32 delta)
             else
             {
                 gRoot_sound.SetCDVol(static_cast<u8>(volume));
+                // The menu stream reads the volume only when it opens; same scale as ProcessType2_Frontend_412490.
+                if (gFrontend)
+                {
+                    gSampManager.StreamSetVolume(static_cast<u8>(6 * volume / 10));
+                }
             }
             break;
         }
