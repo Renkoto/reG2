@@ -9,6 +9,7 @@ Native builds of the decompiled game with clang, 64-bit and 32-bit. Plan: `docs/
 | Windows (MinGW, x86_64) | the same as Linux | `toolchain-mingw64-clang.cmake` |
 | Windows (MinGW, i686) | the same as Linux; `-DGTA2_PORT_DIRECTX=ON` for DMA's DirectX, Miles and Bink DLLs | `toolchain-mingw32-clang.cmake` |
 | macOS (universal: arm64 and x86_64) | the same as Linux, OpenGL 3.3 core; makes `reG2.app` (untested) | none (Xcode's clang) |
+| Android (arm64) | the same as Linux, OpenGL ES 3.0, touch controls; an APK made with Gradle ([android/README.md](android/README.md)) | the NDK's |
 
 ## Windows
 
@@ -32,6 +33,12 @@ for arm64 and x86_64 in one go, `packaging/build.sh macos` the universal app, `p
 (the `macos` job of `.github/workflows/port.yml`, on an Intel runner). `lipo` checks that every library and the
 executable hold both architectures. The OpenGL declarations come from `renderer/khronos`, the
 Khronos headers, which macOS lacks.
+
+## Android
+
+An arm64 APK: SDL's Android activity around the game built as `libmain.so` from this CMake project, an import screen
+that copies the player's GTA2 in with the setup code, and touch controls. `android/deps.sh` builds the libraries with
+the NDK, then Gradle the APK; [android/README.md](android/README.md) has the steps.
 
 ## Linux
 
