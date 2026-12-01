@@ -563,8 +563,21 @@ bool port_PrepareGameFolder(bool forceSetup, bool server, const char* dataDir)
     return ok;
 }
 
+PortPrepareHooks gPortPrepareHooks;
+
 namespace
 {
+void SayProgress(float fraction, const char* text)
+{
+    if (gPortPrepareHooks.mProgress)
+    {
+        gPortPrepareHooks.mProgress(fraction, text);
+        return;
+    }
+    printf("progress %.3g %s\n", fraction, text);
+    fflush(stdout);
+}
+
 // A job of the setup without a window: "progress <fraction> <text>" lines on stdout as it goes, from..to of the whole.
 InstallResult RunQuiet(JobFunction function, const fs::path& source, const char* text, float from, float to)
 {
@@ -590,8 +603,19 @@ InstallResult RunQuiet(JobFunction function, const fs::path& source, const char*
             said = SDL_GetTicks();
             const uint64_t total = job.mProgress.mTotal;
             const float part = total ? (float)job.mProgress.mDone / total : 0.0f;
-            printf("progress %.3f %s\n", from + (to - from) * part, text);
-            fflush(stdout);
+            if (gPortPrepareHooks.mProgress)
+            {
+                gPortPrepareHooks.mProgress(from + (to - from) * part, text);
+            }
+            else
+            {
+                printf("progress %.3f %s\n", from + (to - from) * part, text);
+                fflush(stdout);
+            }
+        }
+        if (gPortPrepareHooks.mCancel && *gPortPrepareHooks.mCancel)
+        {
+            job.mProgress.mCancel = true;
         }
     }
     if (thread)
@@ -633,7 +657,7 @@ int port_Prepare(const char* dataDir, const char* source, std::string* pError)
     {
         if (have.mMissing.empty())
         {
-            printf("progress 1 Already built\n");
+            SayProgress(1, "Already built");
             return 0;
         }
         return PrepareFailed("GTA2's game files are not in " + PathToUtf8(dir) + ". Choose your copy of GTA2.");
@@ -647,7 +671,7 @@ int port_Prepare(const char* dataDir, const char* source, std::string* pError)
     const DataCheck& add = copy.mCheck;
     if (have.mMissing.empty() && add.mMusicFound <= have.mMusicFound && (!add.mMovie || have.mMovie))
     {
-        printf("progress 1 Already built\n");
+        SayProgress(1, "Already built");
         return 0;
     }
     if (!add.mMissing.empty() && !copy.mAddOnly)
@@ -661,6 +685,6 @@ int port_Prepare(const char* dataDir, const char* source, std::string* pError)
         return PrepareFailed(result.mError);
     }
     LogDataCheck("Game data", CheckGameData("."));
-    printf("progress 1 GTA2's game files are ready\n");
+    SayProgress(1, "GTA2's game files are ready");
     return 0;
 }

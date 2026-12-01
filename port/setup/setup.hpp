@@ -13,6 +13,14 @@ bool port_PrepareGameFolder(bool forceSetup, bool server, const char* dataDir);
 // --prepare, RecompLauncher's setup step: the game folder (as above) filled from source without a window, with
 // "progress <0 to 1> <text>" lines on stdout. Without source, only checked. The exit code, and why it failed.
 int port_Prepare(const char* dataDir, const char* source, std::string* pError);
+// For a caller of port_Prepare in the same process (the Android app's import): its progress lines go here instead of
+// stdout, and the copy stops once cancel turns true.
+struct PortPrepareHooks
+{
+    void (*mProgress)(float fraction, const char* text);
+    const volatile bool* mCancel;
+};
+extern PortPrepareHooks gPortPrepareHooks;
 
 struct SDL_Window;
 
