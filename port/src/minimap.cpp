@@ -515,16 +515,22 @@ void Draw()
         return;
     }
     const Skin& skin = kSkins[PortSettings::MinimapSkin()];
-    View v = IconView(ToF(gViewCamera->mUiScale));
-    v.mRound = skin.mRound;
     // At the screen's bottom left, kept at its distance from that corner of the safe area. The touch controls' stick has
-    // that corner: then under the respect bars (three rows 27 apart from 11, Hud.cpp).
+    // that corner: then under the respect bars (three rows 27 apart from 11, Hud.cpp), smaller if the stick needs it.
+    const f32 hud = ToF(gViewCamera->mUiScale);
+    f32 ui = hud;
     bool top = false;
 #if defined(__ANDROID__)
-    top = PortTouch::Shown();
+    if (PortTouch::Shown())
+    {
+        top = true;
+        ui = fminf(ui, (PortTouch::LeftStickTop() - ToF(UI_Y(Fix16(0))) - 92 * hud) / (skin.mH + 2 * kMargin));
+    }
 #endif
+    View v = IconView(ui);
+    v.mRound = skin.mRound;
     const f32 frameLeft = ToF(UI_X(Fix16(0))) + kMargin * v.mUi;
-    const f32 frameTop = top ? ToF(UI_Y(Fix16(92))) + kMargin * v.mUi : ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
+    const f32 frameTop = top ? ToF(UI_Y(Fix16(0))) + 92 * hud + kMargin * v.mUi : ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
     v.mHole[0] = frameLeft + skin.mInset * v.mUi;
     v.mHole[1] = frameTop + skin.mInset * v.mUi;
     v.mHole[2] = frameLeft + (skin.mW - skin.mInset) * v.mUi;

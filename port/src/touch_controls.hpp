@@ -18,4 +18,6 @@ void Update();
 void Draw();
 // The controls are on the screen.
 bool Shown();
+// The top of the left stick at rest, in frame pixels.
+float LeftStickTop();
 } // namespace PortTouch

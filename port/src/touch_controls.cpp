@@ -113,6 +113,11 @@ struct Button
     f32 mSize;
 };
 const f32 kPauseTop = 0.21f;
+// Under the HUD's money, hearts and weapon, which grow with HUD SCALE.
+f32 PauseTop()
+{
+    return kPauseTop * PortSettings::HudScale();
+}
 const Button kButtons[] = {
     {kAttackLabel, kA, -1, kOnClassic, 24, 28, 0, 92},
     {kJumpLabel, kB, -1, kOnClassic, 132, 22, 0, 68},
@@ -128,7 +133,7 @@ const Button kButtons[] = {
     {kFireLabel, kA, -1, kOnCar, 34, 140, 0, 64},
     {kHornLabel, kX, -1, kOnCar, 236, 30, 0, 56},
     {kExitLabel, kY, -1, kOnCar, 104, 210, 0, 60},
-    // Under the HUD's money, hearts and weapon, which take the top fifth of the right edge.
+    // Under the HUD's money, hearts and weapon, which take the top fifth of the right edge at HUD SCALE 100.
     {kPauseLabel, kStart, -1, kInGame, 16, -1, kPauseTop, 56},
     {kOkLabel, kA, -1, kOnMenu, 18, 22, 0, 84},
     {kBackLabel, kB, -1, kOnMenu, 28, 128, 0, 64},
@@ -230,7 +235,7 @@ void MakeLayout()
     l.mRight = SDL_min(static_cast<f32>(frameW), (safe.x + safe.w - l.mWindowX) / l.mWindowScale);
     l.mBottom = SDL_min(static_cast<f32>(frameH), (safe.y + safe.h - l.mWindowY) / l.mWindowScale);
     // No larger than the screen's height holds without overlaps: the right column (284 units) under the pause button.
-    l.mUnit = SDL_min(l.mUnit, (l.mBottom - l.mTop) * (1.0f - kPauseTop) / 284.0f);
+    l.mUnit = SDL_min(l.mUnit, (l.mBottom - l.mTop) * (1.0f - PauseTop()) / 284.0f);
 }
 
 // A button's centre and radius in frame pixels.
@@ -239,7 +244,7 @@ void ButtonPlace(const Button& b, f32* pX, f32* pY, f32* pR)
     const Layout& l = sLayout;
     *pR = b.mSize * l.mUnit / 2;
     *pX = l.mRight - b.mRight * l.mUnit - *pR;
-    *pY = b.mBottom < 0 ? l.mTop + (l.mBottom - l.mTop) * b.mTop + *pR : l.mBottom - b.mBottom * l.mUnit - *pR;
+    *pY = b.mBottom < 0 ? l.mTop + (l.mBottom - l.mTop) * b.mTop * PortSettings::HudScale() + *pR : l.mBottom - b.mBottom * l.mUnit - *pR;
 }
 
 void DpadPlace(f32* pX, f32* pY, f32* pR)
@@ -985,6 +990,14 @@ void Update()
 bool Shown()
 {
     return sVisible;
+}
+
+f32 LeftStickTop()
+{
+    MakeLayout();
+    f32 x, y;
+    StickHome(0, &x, &y);
+    return y - kStickRadius * sLayout.mUnit;
 }
 
 void Draw()

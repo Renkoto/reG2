@@ -37,6 +37,10 @@ int port_FullscreenModeIndex();
 void port_FullscreenModeSize(int index, int* pW, int* pH, int* pCentiHz);
 void port_SetFullscreenModeIndex(int index);
 #endif
+#if defined(__ANDROID__)
+#include <SDL3/SDL.h>
+SDL_Window* port_MainSDLWindow();
+#endif
 
 namespace PortSettings
 {
@@ -667,6 +671,10 @@ const char* ScreenName(Id id)
 s32 PresetDefault(Id id);
 #endif
 
+#if defined(__ANDROID__)
+s32 PhoneHudScale();
+#endif
+
 // The game's own settings are on by default; the port's graphics additions off.
 s32 ScreenDefault(Id id)
 {
@@ -681,6 +689,12 @@ s32 ScreenDefault(Id id)
     {
         return 60;
     }
+#if defined(__ANDROID__)
+    if (id == kHudScale)
+    {
+        return PhoneHudScale();
+    }
+#endif
     if (id == kHudScale || id == kTouchSize)
     {
         return 100;
@@ -786,6 +800,18 @@ s32 CarCamera()
 // HUD SCALE in percent, by steps of 10; SAFE AREA in percent. Cached: each HUD element reads them.
 const s32 kMinHudScale = 50;
 const s32 kMaxHudScale = 150;
+
+#if defined(__ANDROID__)
+// A phone's HUD as tall as on a screen 512 density-independent pixels high (a small tablet's), in tens up to the most.
+s32 PhoneHudScale()
+{
+    SDL_Window* pWindow = port_MainSDLWindow();
+    int w = 0, h = 0;
+    const f32 pxPerDp = pWindow && SDL_GetWindowSizeInPixels(pWindow, &w, &h) ? SDL_GetWindowDisplayScale(pWindow) : 0.0f;
+    const f32 heightDp = pxPerDp > 0 && w > 0 && h > 0 ? SDL_min(w, h) / pxPerDp : 512.0f;
+    return Clamp(static_cast<s32>(51200.0f / heightDp) / 10 * 10, 100, kMaxHudScale);
+}
+#endif
 const s32 kMaxSafeArea = 10;
 const s32 kMinTouchSize = 50;
 const s32 kMaxTouchSize = 200;
