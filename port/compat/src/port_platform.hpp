@@ -55,6 +55,12 @@ bool port_NoMessageBox();
 
 // The registry (registry.cpp): a count that changes with every value written or deleted, for readers that cache values.
 unsigned port_RegistryGeneration();
+// Writes the changes a menu holds back now, as when the app goes to the background and may be ended there.
+void port_FlushRegistry();
+// The app went to the background (Android): the game paused and the settings written.
+void port_EnterBackground();
+// The OpenGL ES context was lost while in the background and SDL made a new one: the renderer rebuilt on it.
+void port_RecoverGLContext();
 
 // Scripted key presses and exit (GTA2_INPUT, GTA2_EXIT_AT), checked as the message loop pumps.
 void port_InitTestInput();

@@ -7,6 +7,11 @@
 #include "gl_funcs.hpp"
 #include "renderer.hpp"
 #include <vector>
+#if defined(__ANDROID__)
+    #include <unordered_set>
+    // Android can lose the OpenGL context in the background: the textures are kept to upload again (RestoreTextures).
+    #define GTA2GL_KEEP_TEXTURES 1
+#endif
 
 struct RTexture
 {
@@ -14,6 +19,10 @@ struct RTexture
     s32 mWidth;
     s32 mHeight;
     s32 mLevels; // mip levels uploaded, 1 for the base level only
+#if defined(GTA2GL_KEEP_TEXTURES)
+    std::vector<u32> mCopy; // the last upload
+    RMipmaps mMipmaps;
+#endif
 };
 
 class GLRenderer : public IRenderer
@@ -25,6 +34,8 @@ class GLRenderer : public IRenderer
     // Loader comes from the platform context, which must be current.
     bool Init(GLFuncs::Loader loader, const char** ppError);
     void Shutdown();
+    // After Init on a new context: the live textures uploaded again (Android only, a no-op elsewhere).
+    void RestoreTextures();
 
     void SetLogicalSize(s32 width, s32 height);
     // Menus: magnified textures with transparency get smooth edges (SmoothSample in the shaders).
@@ -164,6 +175,9 @@ class GLRenderer : public IRenderer
     GLuint mSamplerMip;
     f32 mMaxAnisotropy; // 1 without EXT_texture_filter_anisotropic
     std::vector<u32> mMipBuffer;
+#if defined(GTA2GL_KEEP_TEXTURES)
+    std::unordered_set<RTexture*> mTextures;
+#endif
     GLuint mWhiteTex;
     GLuint mSurfaceTex;
     s32 mSurfaceW;

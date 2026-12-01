@@ -887,6 +887,12 @@ GBH_EXPORT u32 GTA2_CC gbh_InitDLL(SVideo* pVideo)
     return 1;
 }
 
+// The renderer was made again on a new context: the occlusion grid it had goes to it again.
+void port_GbhContextRestored()
+{
+    gAoResend = gpAoCells != NULL;
+}
+
 GBH_EXPORT void GTA2_CC gbh_CloseDLL()
 {
 }
@@ -936,10 +942,16 @@ GBH_EXPORT void GTA2_CC gbh_BeginScene()
     }
 }
 
+void (*gPortSceneOverlay)();
+
 GBH_EXPORT void GTA2_CC gbh_EndScene()
 {
     if (gRenderer)
     {
+        if (gPortSceneOverlay)
+        {
+            gPortSceneOverlay(); // the touch controls, over the frontend's frames and the game's
+        }
         gRenderer->EndScene();
         gGlobals.mNumBatchFlushes = gRenderer->GetDrawCallCount();
     }
@@ -1323,10 +1335,10 @@ static void DrawXyuv(RTexture* pTex, u32 state, const f32* pXyuv, const u32* pCo
 
 namespace
 {
-// The port's own pictures: first those of port/src/welcome.cpp and port/src/prompts.cpp (port_DrawPicture), then the
-// MINIMAP's (port_DrawMinimap, two per PortMinimap slot, one per scale). A texture is uploaded from its pixels the first
-// time and again when their version changes.
-const s32 kNumPictures = 4;
+// The port's own pictures: first those of port/src/welcome.cpp, port/src/prompts.cpp and port/src/touch_controls.cpp
+// (port_DrawPicture), then the MINIMAP's (port_DrawMinimap, two per PortMinimap slot, one per scale). A texture is
+// uploaded from its pixels the first time and again when their version changes.
+const s32 kNumPictures = 6;
 const s32 kNumMinimapTextures = 64;
 RTexture* gPictures[kNumPictures + kNumMinimapTextures];
 u32 gPictureVersions[kNumPictures + kNumMinimapTextures];

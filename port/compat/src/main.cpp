@@ -10,7 +10,11 @@
 #include <vector>
 #include "../../net/net_main.hpp"
 #include "../../src/net_hooks.hpp" // gPortCrashHook, gPortServer
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if defined(__ANDROID__)
+    // SDLActivity runs SDL_main from libmain.so.
+    #include <SDL3/SDL_main.h>
+#endif
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     #include <execinfo.h>
     #include <pthread.h>
     #include <signal.h>
@@ -89,8 +93,9 @@ __attribute__((constructor(101))) static void EnterGameFolderAtStart()
 {
     EnterGameFolder(__argc, __argv);
 }
-#elif defined(__EMSCRIPTEN__)
-// Constructors take no arguments in WebAssembly; the page gives the game none.
+#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+// Constructors take no arguments in WebAssembly; the page gives the game none. On Android the library is loaded into
+// the app's process, whose arguments are not the game's: the app names the game folder in GTA2_DIR.
 __attribute__((constructor(101))) static void EnterGameFolderAtStart()
 {
     EnterGameFolder(0, NULL);
@@ -103,7 +108,7 @@ __attribute__((constructor(101))) static void EnterGameFolderAtStart(int argc, c
 }
 #endif
 
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 static volatile sig_atomic_t sCrashSignal;
 
 // The report isn't all signal-safe (a lock the crash left held, malloc after a heap corruption): if it hangs, the
@@ -150,7 +155,8 @@ static void OnCrash(int sig, siginfo_t* info, void*)
 
 void port_InstallCrashReport()
 {
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+    // Android writes its own report of a crash (a tombstone, and the backtrace in logcat).
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     void* frame;
     backtrace(&frame, 1); // loads what backtrace needs now, not in the handler
     struct sigaction sa = {};
@@ -201,6 +207,14 @@ int main(int argc, char** argv)
         cmdLine += arg;
     }
 
+#if defined(__ANDROID__)
+    // Touches go to the touch controls, which pass the menus' taps on as the mouse (src/touch_controls.cpp); a mouse
+    // stays a mouse. Back reaches the game as Escape, and the app pauses whatever the game does in the background.
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     if (port_Headless())
     {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");

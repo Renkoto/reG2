@@ -187,8 +187,14 @@ else()
     set_source_files_properties(${compat}/src/bink.cpp PROPERTIES COMPILE_DEFINITIONS BUILD_BINK)
 
     list(FILTER lib_src EXCLUDE REGEX "/Source/(NetPlay|NetUi)\\.cpp$")
-    add_executable(gta2 ${lib_src} ${net_game_src} ${ROOT}/test.cpp ${ROOT}/StdAfx.cpp
+    set(gta2_src ${lib_src} ${net_game_src} ${ROOT}/test.cpp ${ROOT}/StdAfx.cpp
         src/debug_stubs.cpp src/menu.cpp src/options_menu.cpp src/pause_menu.cpp src/lights.cpp src/heat_haze.cpp src/fire_smoke.cpp src/shot_flash.cpp src/shadows.cpp src/settings.cpp src/game_hooks.cpp src/frame_loop.cpp src/interpolation.cpp src/view.cpp src/day_night.cpp src/ambient_occlusion.cpp src/twin_stick.cpp src/rumble.cpp src/ptr_slot.cpp src/saves.cpp src/explored.cpp src/autosave.cpp src/retry.cpp src/minimap.cpp src/minimap_data.cpp src/city_map.cpp src/png.cpp src/welcome.cpp src/prompts.cpp src/layout_checks.cpp src/port_globals.cpp src/rand/rand.cpp src/rand/particle.cpp src/pool/guard.cpp src/net_hooks.cpp src/player_names.cpp src/cd_scripts.cpp src/build_id.cpp ${compat_src})
+    if(ANDROID)
+        # libmain.so, whose SDL_main SDLActivity runs (android/README.md), with the touch controls.
+        add_library(gta2 SHARED ${gta2_src} src/touch_controls.cpp)
+    else()
+        add_executable(gta2 ${gta2_src})
+    endif()
     target_compile_definitions(gta2 PRIVATE GTA2_PORT_SDL GTA2_NET_PLAY)
     # The git commit, looked up at every build (the network game's join compares it); GTA2_COMMIT where git can't see the
     # source tree (the packages' containers)
@@ -198,7 +204,7 @@ else()
             -P ${CMAKE_CURRENT_LIST_DIR}/git_commit.cmake)
     add_dependencies(gta2 reg2_commit)
     # Off in the Flatpak, which has no network access and updates itself, and on the web.
-    if(EMSCRIPTEN)
+    if(EMSCRIPTEN OR ANDROID)
         set(GTA2_UPDATE_CHECK OFF CACHE BOOL "" FORCE)
     endif()
     option(GTA2_UPDATE_CHECK "Look for a newer release on GitHub at start, through curl or wget" ON)
@@ -207,6 +213,14 @@ else()
     endif()
     # reg2, not gta2: unpacked into a GTA2 folder, it must not replace the original's gta2.exe.
     set_target_properties(gta2 PROPERTIES OUTPUT_NAME reg2)
+    if(ANDROID)
+        set_target_properties(gta2 PROPERTIES OUTPUT_NAME main)
+        target_link_libraries(gta2 PRIVATE android log)
+        # The app's import screen: setup/'s copy of the player's GTA2, without the game (android/jni/import_jni.cpp).
+        add_library(reg2import SHARED ${CMAKE_CURRENT_LIST_DIR}/android/jni/import_jni.cpp)
+        target_include_directories(reg2import PRIVATE ${CMAKE_CURRENT_LIST_DIR}/setup)
+        target_link_libraries(reg2import PRIVATE gta2setup SDL3::SDL3 log)
+    endif()
     if(EMSCRIPTEN)
         include(${CMAKE_CURRENT_LIST_DIR}/web/web.cmake)
         target_link_libraries(gta2 PRIVATE enet)

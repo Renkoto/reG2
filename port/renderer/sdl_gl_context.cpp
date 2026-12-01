@@ -48,6 +48,17 @@ class SDLGLContext : public IGLContext
     {
         SDL_GL_MakeCurrent(mWindow, mContext);
     }
+    void AdoptCurrent() override
+    {
+        if (SDL_GLContext ctx = SDL_GL_GetCurrentContext())
+        {
+            mContext = ctx;
+        }
+    }
+    void ReleaseCurrent() override
+    {
+        SDL_GL_MakeCurrent(mWindow, NULL);
+    }
 
   private:
     SDL_Window* mWindow;

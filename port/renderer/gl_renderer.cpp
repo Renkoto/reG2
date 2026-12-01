@@ -1024,7 +1024,31 @@ RTexture* GLRenderer::CreateTexture()
     pTex->mWidth = 0;
     pTex->mHeight = 0;
     pTex->mLevels = 1;
+#if defined(GTA2GL_KEEP_TEXTURES)
+    pTex->mMipmaps = RMIP_NONE;
+    mTextures.insert(pTex);
+#endif
     return pTex;
+}
+
+void GLRenderer::RestoreTextures()
+{
+#if defined(GTA2GL_KEEP_TEXTURES)
+    for (RTexture* pTex : mTextures)
+    {
+        const s32 width = pTex->mWidth;
+        const s32 height = pTex->mHeight;
+        std::vector<u32> copy;
+        copy.swap(pTex->mCopy);
+        pTex->mId = 0;
+        pTex->mWidth = 0;
+        pTex->mHeight = 0;
+        if (!copy.empty())
+        {
+            UploadTexture(pTex, width, height, copy.data(), pTex->mMipmaps);
+        }
+    }
+#endif
 }
 
 void GLRenderer::UploadTexture(RTexture* pTex, s32 width, s32 height, const u32* pRgba, RMipmaps mipmaps)
@@ -1041,6 +1065,13 @@ void GLRenderer::UploadTexture(RTexture* pTex, s32 width, s32 height, const u32*
     {
         gl.glGenTextures(1, &pTex->mId);
     }
+#if defined(GTA2GL_KEEP_TEXTURES)
+    if (pTex->mCopy.data() != pRgba)
+    {
+        pTex->mCopy.assign(pRgba, pRgba + (size_t)width * height);
+    }
+    pTex->mMipmaps = mipmaps;
+#endif
     mUploads++;
     gl.glBindTexture(GL_TEXTURE_2D, pTex->mId);
     if (pTex->mWidth != width || pTex->mHeight != height)
@@ -1091,6 +1122,9 @@ void GLRenderer::FreeTexture(RTexture* pTex)
     {
         gl.glDeleteTextures(1, &pTex->mId);
     }
+#if defined(GTA2GL_KEEP_TEXTURES)
+    mTextures.erase(pTex);
+#endif
     delete pTex;
 }
 

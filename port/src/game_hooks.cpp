@@ -7,6 +7,7 @@
 #include "pause_menu.hpp"
 #include "settings.hpp"
 #include "net_hooks.hpp"
+#include <dinput.h>
 
 bool port_GameRunning()
 {
@@ -167,3 +168,19 @@ Fix16 PortViewWidthFactor()
     const s32 width_4_3 = gViewCamera->mScreenPxHeight * 4 / 3;
     return width > width_4_3 && width_4_3 > 0 ? FromF(static_cast<f32>(width) / width_4_3) : Fix16(1);
 }
+
+#if defined(GTA2_PORT_SDL)
+void port_FlushRegistry();
+
+// A phone can end an app in the background without warning: the game waits in the pause menu, and the settings a menu
+// holds back are written.
+void port_EnterBackground()
+{
+    Player* pPlayer = port_GameRunning() ? gGame_0x40->mLocalPlayer : NULL;
+    if (pPlayer && !PortPauseMenu::IsOpen())
+    {
+        PortPauseMenu::HandleKey(DIK_ESCAPE, pPlayer);
+    }
+    port_FlushRegistry();
+}
+#endif

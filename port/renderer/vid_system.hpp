@@ -39,6 +39,8 @@ class VidSystem
 
     // Context creation is left to the caller (platform); width/height are the logical size.
     bool AttachContext(IGLContext* pContext, const char** ppError);
+    // The context SDL made after the last was lost: the renderer and its textures made again on it.
+    bool RecoverContext();
     bool HasContext() const { return mContext != 0; }
     void SetMode(s32 modeId, s32 width, s32 height);
 

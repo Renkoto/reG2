@@ -12,6 +12,9 @@
 #include "port_platform.hpp"
 #include "../../setup/setup.hpp"
 #include "../../src/net_hooks.hpp" // gPortIdleHook, gPortServer
+#if defined(__ANDROID__)
+    #include "../../src/touch_controls.hpp"
+#endif
 
 namespace
 {
@@ -99,6 +102,15 @@ void Translate(const SDL_Event& e)
         case SDL_EVENT_WINDOW_RESTORED:
             Post(h, WM_SIZE, SIZE_RESTORED, MAKELPARAM(sMainWindow->mW, sMainWindow->mH));
             break;
+        case SDL_EVENT_DID_ENTER_BACKGROUND:
+            port_EnterBackground();
+            break;
+        case SDL_EVENT_RENDER_DEVICE_RESET:
+            port_RecoverGLContext();
+            break;
+        case SDL_EVENT_LOW_MEMORY:
+            SDL_Log("The system is low on memory");
+            break;
         case SDL_EVENT_KEY_DOWN:
             // Alt+Enter: the game's full screen toggle, a WM_SYSKEYDOWN with the context bit.
             if (port_IsAltEnter(e) && !e.key.repeat)
@@ -132,6 +144,9 @@ void port_SetFullscreen(HWND h, bool fullscreen)
 #if defined(__EMSCRIPTEN__)
     // The page owns full screen (web/site/app.js): its button, F11 and Alt+Enter.
     return;
+#elif defined(__ANDROID__)
+    // Always full screen, the system bars hidden: there is no window to go back to.
+    fullscreen = true;
 #endif
     if (h)
     {
@@ -165,6 +180,8 @@ HWND WINAPI CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD
 #if defined(__EMSCRIPTEN__)
     // The canvas at the page's chosen pixel ratio (web/site/app.js sets devicePixelRatio).
     const SDL_WindowFlags density = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#elif defined(__ANDROID__)
+    const SDL_WindowFlags density = SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN;
 #else
     const SDL_WindowFlags density = 0;
 #endif
@@ -245,11 +262,20 @@ BOOL WINAPI PeekMessageA(MSG* pMsg, HWND, UINT, UINT, UINT flags)
         SDL_Event e;
         while (SDL_PollEvent(&e))
         {
+#if defined(__ANDROID__)
+            if (PortTouch::Event(e))
+            {
+                continue;
+            }
+#endif
             port_OnInputEvent(e);
             Translate(e);
         }
         if (!gPortServer) // nobody plays on a dedicated server: its players' input comes from the network
         {
+#if defined(__ANDROID__)
+            PortTouch::Update();
+#endif
             port_UpdatePad();
         }
     }

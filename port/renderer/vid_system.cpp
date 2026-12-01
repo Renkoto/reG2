@@ -232,6 +232,28 @@ bool VidSystem::AttachContext(IGLContext* pContext, const char** ppError)
     return true;
 }
 
+bool VidSystem::RecoverContext()
+{
+    if (!mContext)
+    {
+        return false;
+    }
+    // The lost context's objects are gone with it: deleted with no context current, their names cannot hit the new one's.
+    mContext->ReleaseCurrent();
+    mRenderer.Shutdown();
+    mContext->AdoptCurrent();
+    mContext->MakeCurrent();
+    const char* error = "";
+    if (!mRenderer.Init(LoadGL, &error))
+    {
+        fprintf(stderr, "reg2: the renderer could not be made again on a new OpenGL context: %s\n", error);
+        return false;
+    }
+    mRenderer.SetOptions(mOptions.Effective());
+    mRenderer.RestoreTextures();
+    return true;
+}
+
 void VidSystem::SetMode(s32 modeId, s32 width, s32 height)
 {
     SVideo& v = mHeader.mVideo;

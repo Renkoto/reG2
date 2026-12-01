@@ -102,6 +102,17 @@ int port_MaxMsaaSamples()
     return sVidSystem && sVidSystem->Renderer().MaxSamples() > 0 ? sVidSystem->Renderer().MaxSamples() : 8;
 }
 
+void port_GbhContextRestored();
+
+void port_RecoverGLContext()
+{
+    SDL_Log("OpenGL context lost: the renderer is made again");
+    if (sVidSystem && sVidSystem->RecoverContext())
+    {
+        port_GbhContextRestored();
+    }
+}
+
 unsigned port_FrameCount()
 {
     return sTestFrame;
@@ -383,18 +394,20 @@ void port_UpdateGameResolution()
 {
     int w;
     int h;
-#if defined(__EMSCRIPTEN__)
-    // The page's canvas is the screen, full screen or not; the browser's screen size says nothing about it.
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+    // The page's canvas (or the Android window) is the screen, full screen or not; the browser's screen size says nothing about it.
     int canvasW = 0;
     int canvasH = 0;
     SDL_Window* pWindow = port_MainSDLWindow();
     if (pWindow && SDL_GetWindowSizeInPixels(pWindow, &canvasW, &canvasH) && canvasW > 0 && canvasH > 0)
     {
         GameSize(canvasW, canvasH, &w, &h);
+#if defined(__EMSCRIPTEN__)
         if (w != (int)ScreenGet("full_width", 0) || h != (int)ScreenGet("full_height", 0))
         {
             port_WebCanvasResized();
         }
+#endif
         ScreenSet("full_width", w);
         ScreenSet("full_height", h);
         ScreenSet("window_width", w);

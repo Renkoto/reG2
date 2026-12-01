@@ -348,6 +348,17 @@ void port_RegistryReadOnly()
     sReadOnly = true;
 }
 
+void port_FlushRegistry()
+{
+    if (sUnsaved)
+    {
+        const bool defer = sDeferSaves;
+        sDeferSaves = false;
+        Save();
+        sDeferSaves = defer;
+    }
+}
+
 void port_DeferRegistrySaves(bool defer)
 {
     static bool sAtExit;

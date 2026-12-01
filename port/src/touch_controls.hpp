@@ -1,0 +1,19 @@
+// On-screen controls for touch screens (Android): the web page's layout (web/site/touch.js) drawn by the renderer.
+// They drive a virtual gamepad, so the port's pad support does the rest (compat/src/pad.cpp):
+// - on foot, a floating stick on the left half walks; on the right, ATTACK, JUMP, ENTER and the weapons; with
+//   TWIN STICK, the right half is a second floating stick that aims and fires while pushed far enough;
+// - in a vehicle, the left stick steers; GAS and BRAKE (RT, LT), HAND BRAKE, FIRE, HORN and EXIT on the right;
+// - in the menus, taps reach the game as the mouse; a d-pad, OK (A) and BACK (B).
+#pragma once
+
+union SDL_Event;
+
+namespace PortTouch
+{
+// Every SDL event as the message loop pumps them: true if the controls took it (a finger on them).
+bool Event(const SDL_Event& e);
+// After the events: held buttons' minimum press, the d-pad's steps and repeats, the virtual pad's state.
+void Update();
+// Over the frame, as its scene ends.
+void Draw();
+} // namespace PortTouch
