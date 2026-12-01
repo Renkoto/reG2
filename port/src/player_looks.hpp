@@ -13,12 +13,16 @@ struct PortPlayerLook
     s16 mArrowRemap; // in that palette type
 };
 
+// The palette type of user sprites 0 and 1 at hues of their own, past the game's (TextureCache::LoadStyleTextures):
+// remap 0 only
+const s16 kPortArrowPalette = 15;
+
 // NULL: a look the HUD gives nothing
 inline const PortPlayerLook* PortLookOf(s32 remap)
 {
     // By look (ped_remap_enum). The HUD digits' user remaps the original leaves: 1, 9 and 11 (0 and 14 hide the digits,
-    // 10, 12 and 13 repeat others). The arrows' new colours: cyan and rust user remaps, a purple car remap
-    const s16 kUser = palette_types_enum::user_remaps_7, kCar = palette_types_enum::car_remaps_3;
+    // 10, 12 and 13 repeat others). The arrows' new colours: cyan and rust user remaps, a purple (kPortArrowPalette)
+    const s16 kUser = palette_types_enum::user_remaps_7;
     static const PortPlayerLook kLooks[] = {
         {1, 2, kUser, 1}, // 0 blue police: steel blue, rust
         {0, 0, 0, 0},
@@ -34,7 +38,7 @@ inline const PortPlayerLook* PortLookOf(s32 remap)
         {3, 1, 0, 0}, // 11 Loonie
         {9, 6, kUser, 9}, // 12 Elvis: cyan, cyan
         {2, 2, 0, 0}, // 13 Yakuza
-        {11, 1, kCar, 3}, // 14 fireman: pink, purple
+        {11, 1, kPortArrowPalette, 0}, // 14 fireman: pink, purple
     };
     const PortPlayerLook* look = remap >= 0 && remap < (s32)(sizeof(kLooks) / sizeof(kLooks[0])) ? &kLooks[remap] : NULL;
     return look && (look->mHudPalette || look->mArrowSprite) ? look : NULL;

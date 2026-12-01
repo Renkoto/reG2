@@ -8,6 +8,7 @@
 #include "Ped.hpp"
 #include "Player.hpp"
 #include "sprite.hpp"
+#include "minimap.hpp"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,8 +32,8 @@ const s32 kTurn = 1440;
 const s32 kMaxArrowStepMove = 64 * 16384;
 const s32 kArrowScreenHeight = 480;
 const s32 kNumHudArrows = sizeof(gHud_2B00->mArrows.mArray) / sizeof(gHud_2B00->mArrows.mArray[0]);
-// The HUD's arrows, then the marker over the player under a roof.
-const s32 kNumArrows = kNumHudArrows + 1;
+// The HUD's arrows, the marker over the player under a roof, then the MAP waypoint's arrow.
+const s32 kNumArrows = kNumHudArrows + 2;
 
 const s32 kNumSprites = sizeof(gSpritePool->mPool.mPool) / sizeof(gSpritePool->mPool.mPool[0]);
 
@@ -95,6 +96,17 @@ struct ArrowRef
     Fix16* mpY;
     Ang16* mpRot;
     bool mShown;
+    ArrowTrace* mpTraces[2]; // the world places it points to (the minimap draws them), NULL for the marker
+};
+
+// Where a trace aims and at what: a new target is drawn where it is
+struct AimPose
+{
+    s32 mX;
+    s32 mY;
+    s32 mZ;
+    s32 mType;
+    const void* mpTarget;
 };
 
 struct ArrowPose
@@ -103,6 +115,7 @@ struct ArrowPose
     s32 mY;
     s16 mRot;
     bool mShown; // a hidden arrow keeps the spot it was last shown at
+    AimPose mAims[2];
 };
 ArrowPose sArrows[kNumArrows];
 ArrowPose sArrowsDrawn[kNumArrows];
@@ -188,13 +201,15 @@ std::vector<Offset> sOffsets;
 ArrowRef ArrowAt(s32 i)
 {
     ArrowRef ref;
-    if (i < kNumHudArrows)
+    if (i != kNumHudArrows)
     {
-        Hud_Arrow& arrow = gHud_2B00->mArrows.mArray[i];
+        Hud_Arrow& arrow = i < kNumHudArrows ? gHud_2B00->mArrows.mArray[i] : *PortMinimap::WaypointArrow();
         ref.mpX = &arrow.mScreenPosX;
         ref.mpY = &arrow.mScreenPosY;
         ref.mpRot = &arrow.mRotation;
         ref.mShown = !arrow.HasNeitherTarget() && arrow.IsVisible();
+        ref.mpTraces[0] = &arrow.mTargets.mPrimaryTarget;
+        ref.mpTraces[1] = &arrow.mTargets.mSecondaryTarget;
     }
     else
     {
@@ -203,8 +218,27 @@ ArrowRef ArrowAt(s32 i)
         ref.mpY = &marker.mScreenY;
         ref.mpRot = &marker.mRotation;
         ref.mShown = marker.mPedUnderSolid;
+        ref.mpTraces[0] = ref.mpTraces[1] = NULL;
     }
     return ref;
+}
+
+const void* TargetOf(const ArrowTrace& trace)
+{
+    switch (trace.mTargetType)
+    {
+        case ArrowTargetType::Ped_2:
+            return trace.mPed;
+        case ArrowTargetType::Car_3:
+            return trace.mCar;
+        case ArrowTargetType::Object_4:
+        case ArrowTargetType::InfoPhone_5:
+            return trace.mObj;
+        case ArrowTargetType::Player_6:
+            return trace.mPlayer;
+        default:
+            return NULL;
+    }
 }
 
 ArrowPose PoseOf(const ArrowRef& arrow)
@@ -214,6 +248,20 @@ ArrowPose PoseOf(const ArrowRef& arrow)
     pose.mY = arrow.mpY->mValue;
     pose.mRot = arrow.mpRot->rValue;
     pose.mShown = arrow.mShown;
+    for (s32 t = 0; t < 2; t++)
+    {
+        const ArrowTrace* pTrace = arrow.mpTraces[t];
+        AimPose& aim = pose.mAims[t];
+        aim = AimPose{};
+        if (pTrace)
+        {
+            aim.mX = pTrace->mAimX.mValue;
+            aim.mY = pTrace->mAimY.mValue;
+            aim.mZ = pTrace->mAimZ.mValue;
+            aim.mType = pTrace->mTargetType;
+            aim.mpTarget = TargetOf(*pTrace);
+        }
+    }
     return pose;
 }
 
@@ -868,6 +916,18 @@ void Apply(f32 alpha)
             arrow.mpRot->rValue = static_cast<s16>(cur.mRot - turn + Lerp(0, turn, alpha));
             arrow.mpRot->Normalize();
         }
+        for (s32 t = 0; arrow.mpTraces[0] && t < 2; t++)
+        {
+            const AimPose& a = prev.mAims[t];
+            const AimPose& b = cur.mAims[t];
+            if (a.mType == b.mType && a.mpTarget == b.mpTarget && Abs(b.mX - a.mX) <= kMaxStepMove && Abs(b.mY - a.mY) <= kMaxStepMove &&
+                Abs(b.mZ - a.mZ) <= kMaxStepMove)
+            {
+                arrow.mpTraces[t]->mAimX.mValue = Lerp(a.mX, b.mX, alpha);
+                arrow.mpTraces[t]->mAimY.mValue = Lerp(a.mY, b.mY, alpha);
+                arrow.mpTraces[t]->mAimZ.mValue = Lerp(a.mZ, b.mZ, alpha);
+            }
+        }
     }
 }
 
@@ -894,6 +954,12 @@ void Restore()
         arrow.mpX->mValue = sArrowsDrawn[i].mX;
         arrow.mpY->mValue = sArrowsDrawn[i].mY;
         arrow.mpRot->rValue = sArrowsDrawn[i].mRot;
+        for (s32 t = 0; arrow.mpTraces[0] && t < 2; t++)
+        {
+            arrow.mpTraces[t]->mAimX.mValue = sArrowsDrawn[i].mAims[t].mX;
+            arrow.mpTraces[t]->mAimY.mValue = sArrowsDrawn[i].mAims[t].mY;
+            arrow.mpTraces[t]->mAimZ.mValue = sArrowsDrawn[i].mAims[t].mZ;
+        }
     }
     sArrowsApplied = false;
     if (spAppliedCamera)

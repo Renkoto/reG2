@@ -195,7 +195,8 @@ PIXELATED: the game's textures drawn as sharp squares of texels, the menus left 
 Their settings are grouped under small titles, and the less common ones say under the page what they
 do, or what their value does (PRESET, LIGHTING, FRAME LIMIT, CONTROLS, AIM CAMERA, STRAFE ANIMATION).
 In a game, Escape opens the same menu as a pause menu, with RESUME, RADIO (in a car with a radio: its station by
-name, Left and Right or Enter to change it, as F1 and F2 did), STATISTICS (the original pause screen's lines),
+name, Left and Right or Enter to change it, as F1 and F2 did), MAP (the city, also M in game; see
+[docs/minimap](docs/minimap/README.md#in-the-game)), STATISTICS (the original pause screen's lines),
 MISSION TRANSCRIPT (the last mission messages, newest first), LOAD GAME and QUIT GAME. The hints under the pages show the keys, or once a pad is used its
 buttons: PlayStation's symbols on a PlayStation pad, otherwise Xbox's pictures with the letters
 printed on the pad (a Nintendo pad's bottom button is B), from SDL's pad type and button labels.

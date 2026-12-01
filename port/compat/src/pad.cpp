@@ -2,7 +2,7 @@
 // of the pad that gave the last input. The game never sees them as devices: in game, each control's pad binding (pad_<n> in
 // the registry's Control key, next to the keyboard's <n>) presses that control's keyboard key, so
 // both work at once with the game's keyboard code; Start opens the pause menu (Escape), which the
-// d-pad, A and B drive, as they answer the quit message. In the frontend it drives the menus as the
+// d-pad, A and B drive (X too on its MAP), as they answer the quit message. In the frontend it drives the menus as the
 // arrows, Enter and Escape. With TWIN STICK on foot, the sticks move and aim (port_TwinStickInput) and RT
 // attacks. Each control's second key (alt_<n>), a key, mouse button or wheel notch, presses it the same way.
 // A network game's round: Back held shows the scoreboard (ready and votes are in the Start menu), and the results' map
@@ -752,10 +752,12 @@ void port_UpdatePad()
     const bool start = Button(SDL_GAMEPAD_BUTTON_START);
     const bool a = Button(SDL_GAMEPAD_BUTTON_SOUTH);
     const bool b = Button(SDL_GAMEPAD_BUTTON_EAST);
+    const bool padX = Button(SDL_GAMEPAD_BUTTON_WEST);
     const bool back = Button(SDL_GAMEPAD_BUTTON_BACK);
     static bool sPrevStart;
     static bool sPrevA;
     static bool sPrevB;
+    static bool sPrevX;
     static bool sPrevBack;
 
     const bool inGame = port_GameRunning();
@@ -830,6 +832,10 @@ void port_UpdatePad()
         {
             Tap(DIK_ESCAPE);
         }
+        if (quitShown && padX && !sPrevX)
+        {
+            Tap(DIK_DELETE); // the MAP's back to the player
+        }
         // The pause menu's navigation; LB and RB change LOAD GAME's city.
         static bool sPrevDir[6];
         const int dirs[6] = {kPadUp, kPadDown, kPadLeft, kPadRight, 4, 5};
@@ -848,5 +854,6 @@ void port_UpdatePad()
     sPrevStart = start;
     sPrevA = a;
     sPrevB = b;
+    sPrevX = padX;
     sPrevBack = back;
 }

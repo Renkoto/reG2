@@ -59,14 +59,17 @@ const Id kGraphicsSettings[] = {kPreset,
 // On the web the page owns full screen, there are no display modes, the frames follow the browser's and
 // there is no OpenAL for 3D sound.
 #if defined(__EMSCRIPTEN__)
-const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kHudScale, kSafeArea};
+const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kHudGroup, kHudScale, kSafeArea,
+                               kMinimap, kMinimapSkin, kMinimapOnly};
 #else
 const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kDisplayMode, kVsync, kFrameLimit, kShowFps,
-                               kViewGroup, kBrightness, kZoom, kHudScale, kSafeArea};
+                               kViewGroup, kBrightness, kZoom, kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin,
+                               kMinimapOnly};
 #endif
 #else
 const Id kGraphicsSettings[] = {kHeadlights, kLightEffects};
-const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kHudScale, kSafeArea};
+const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kHudGroup, kHudScale,
+                               kSafeArea};
 #endif
 const s32 kNumGraphicsSettings = sizeof(kGraphicsSettings) / sizeof(kGraphicsSettings[0]);
 const s32 kNumDisplaySettings = sizeof(kDisplaySettings) / sizeof(kDisplaySettings[0]);
@@ -82,8 +85,8 @@ namespace
 const wchar_t* const kNames[kCount] = {L"SOUND EFFECTS", L"MUSIC", L"3D SOUND", L"TEXT SPEED", L"LANGUAGE",
                                        L"FULL SCREEN", L"BRIGHTNESS", L"LIGHTING", L"EXPLODING SCORES", L"FRAME LIMIT",
                                        L"TRUE COLOUR", L"BLOOM", L"PIXEL LIGHTING", L"CAR HEADLIGHTS",
-                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR"};
-const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW"};
+                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE"};
+const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD"};
 
 struct Language
 {
@@ -100,6 +103,9 @@ const wchar_t* const kTextureFilters[] = {L"BILINEAR", L"ANISOTROPIC", L"PIXELAT
 // The gl_texture_filter value of each; a stored 1 (trilinear) shows as anisotropic.
 const s32 kTextureFilterValues[] = {0, 2, 3, 4};
 const s32 kNumTextureFilters = sizeof(kTextureFilters) / sizeof(kTextureFilters[0]);
+// In the order of PortMinimap's kSkins (minimap.cpp).
+const wchar_t* const kMinimapSkins[] = {L"SCANNER", L"RADAR"};
+const s32 kNumMinimapSkins = sizeof(kMinimapSkins) / sizeof(kMinimapSkins[0]);
 const s32 kMsaaValues[] = {0, 2, 4, 8};
 const s32 kNumMsaaValues = sizeof(kMsaaValues) / sizeof(kMsaaValues[0]);
 
@@ -171,6 +177,7 @@ const Translation kTranslations[] = {
     {L"IMAGE", NULL, {L"IMAGE", L"BILD", L"IMMAGINE", L"IMAGEN"}},
     {L"SCREEN", NULL, {L"ECRAN", L"BILDSCHIRM", L"SCHERMO", L"PANTALLA"}},
     {L"VIEW", NULL, {L"VUE", L"ANSICHT", L"VISTA", L"VISTA"}},
+    {L"HUD", NULL, {L"HUD", L"HUD", L"HUD", L"HUD"}},
     {L"POINTS BURST OUT WHERE THEY ARE SCORED", NULL,
      {L"LES POINTS EXPLOSENT LA OU ILS SONT MARQUES", L"PUNKTE ZERPLATZEN DORT, WO SIE ERZIELT WERDEN",
       L"I PUNTI ESPLODONO DOVE VENGONO FATTI", L"LOS PUNTOS ESTALLAN DONDE SE CONSIGUEN"}},
@@ -379,6 +386,65 @@ const Translation kTranslations[] = {
     {L"AIM CAMERA", NULL, {L"CAMERA DE VISEE", L"ZIELKAMERA", L"CAMERA DI MIRA", L"CÁMARA DE MIRA"}},
     {L"STRAFE ANIMATION", NULL, {L"ANIMATION DE STRAFE", L"STRAFE-ANIMATION", L"ANIMAZIONE STRAFE", L"ANIMACIÓN DE STRAFE"}},
     {L"CROSSHAIR", NULL, {L"VISEUR", L"FADENKREUZ", L"MIRINO", L"PUNTO DE MIRA"}},
+    {L"MINIMAP", NULL, {L"MINI-CARTE", L"MINIKARTE", L"MINIMAPPA", L"MINIMAPA"}},
+    {L"A MAP OF THE STREETS AROUND YOU, WITH JOBS AND TARGETS", NULL,
+     {L"UN PLAN DES RUES AUTOUR DE VOUS, AVEC MISSIONS ET CIBLES", L"EINE KARTE DER STRASSEN UM SIE, MIT JOBS UND ZIELEN",
+      L"UNA MAPPA DELLE STRADE INTORNO A TE, CON LAVORI E BERSAGLI", L"UN MAPA DE LAS CALLES A TU ALREDEDOR, CON TRABAJOS Y OBJETIVOS"}},
+    {L"MAP", NULL, {L"CARTE", L"KARTE", L"MAPPA", L"MAPA"}},
+    {L"MAP (%lc)", NULL, {L"CARTE (%lc)", L"KARTE (%lc)", L"MAPPA (%lc)", L"MAPA (%lc)"}},
+    {L"YOU", NULL, {L"VOUS", L"SIE", L"TU", L"TÚ"}},
+    {L"JOB TARGET", NULL, {L"CIBLE DE MISSION", L"JOB-ZIEL", L"OBIETTIVO", L"OBJETIVO"}},
+    {L"EASY JOB", NULL, {L"MISSION FACILE", L"LEICHTER JOB", L"LAVORO FACILE", L"TRABAJO FÁCIL"}},
+    {L"MEDIUM JOB", NULL, {L"MISSION MOYENNE", L"MITTLERER JOB", L"LAVORO MEDIO", L"TRABAJO MEDIO"}},
+    {L"HARD JOB", NULL, {L"MISSION DIFFICILE", L"SCHWERER JOB", L"LAVORO DIFFICILE", L"TRABAJO DIFÍCIL"}},
+    {L"CRANE", NULL, {L"GRUE", L"KRAN", L"GRU", L"GRÚA"}},
+    {L"CHURCH - SAVE", NULL, {L"EGLISE - SAUVEGARDE", L"KIRCHE - SPEICHERN", L"CHIESA - SALVA", L"IGLESIA - GUARDAR"}},
+    {L"GARAGE", NULL, {L"GARAGE", L"WERKSTATT", L"OFFICINA", L"TALLER"}},
+    {L"GANG INFORMATION", NULL, {L"INFOS DU GANG", L"GANG-INFO", L"INFORMAZIONI GANG", L"INFORMACIÓN DE BANDA"}},
+    {L"TERRITORY", NULL, {L"TERRITOIRE", L"GEBIET", L"TERRITORIO", L"TERRITORIO"}},
+    {L"EXPLORED", NULL, {L"EXPLORE", L"ERKUNDET", L"ESPLORATO", L"EXPLORADO"}},
+    {L"NOT EXPLORED", NULL, {L"INEXPLORE", L"UNERKUNDET", L"INESPLORATO", L"SIN EXPLORAR"}},
+    {L"TRAIN STATION", NULL, {L"GARE", L"BAHNHOF", L"STAZIONE", L"ESTACIÓN"}},
+    {L"ARROWS OR DRAG - MOVE", NULL,
+     {L"FLECHES OU GLISSER - DEPLACER", L"PFEILE ODER ZIEHEN - BEWEGEN",
+      L"FRECCE O TRASCINA - SPOSTA", L"FLECHAS O ARRASTRAR - MOVER"}},
+    {L"WHEEL OR %lc AND %lc - ZOOM", NULL,
+     {L"MOLETTE OU %lc ET %lc - ZOOM", L"RAD ODER %lc UND %lc - ZOOM",
+      L"ROTELLA O %lc E %lc - ZOOM", L"RUEDA O %lc Y %lc - ZOOM"}},
+    {L"ESC OR %lc - BACK", NULL, {L"ECHAP OU %lc - RETOUR", L"ESC ODER %lc - ZURÜCK", L"ESC O %lc - INDIETRO", L"ESC O %lc - VOLVER"}},
+    {L"LEFT STICK - MOVE", NULL,
+     {L"STICK GAUCHE - DEPLACER", L"LINKER STICK - BEWEGEN",
+      L"LEVETTA SINISTRA - SPOSTA", L"STICK IZQUIERDO - MOVER"}},
+    {L"B - BACK", NULL, {L"B - RETOUR", L"B - ZURÜCK", L"B - INDIETRO", L"B - VOLVER"}},
+    {L"WAYPOINT", NULL, {L"POINT DE PASSAGE", L"WEGPUNKT", L"PUNTO DI PASSAGGIO", L"PUNTO DE RUTA"}},
+    {L"NEEDS MORE RESPECT", NULL, {L"IL FAUT PLUS DE RESPECT", L"BRAUCHT MEHR RESPEKT", L"SERVE PIÙ RISPETTO", L"NECESITA MÁS RESPETO"}},
+    {L"ENTER OR CLICK - WAYPOINT", NULL,
+     {L"ENTREE OU CLIC - POINT DE PASSAGE", L"EINGABE ODER KLICK - WEGPUNKT",
+      L"INVIO O CLIC - PUNTO DI PASSAGGIO", L"INTRO O CLIC - PUNTO DE RUTA"}},
+    {L"SPACE - BACK TO YOU", NULL,
+     {L"ESPACE - REVENIR A VOUS", L"LEERTASTE - ZURÜCK ZU IHNEN",
+      L"SPAZIO - TORNA A TE", L"ESPACIO - VOLVER A TI"}},
+    {L"RIGHT STICK - ZOOM", NULL, {L"STICK DROIT - ZOOM", L"RECHTER STICK - ZOOM", L"LEVETTA DESTRA - ZOOM", L"STICK DERECHO - ZOOM"}},
+    {L"A - WAYPOINT", NULL, {L"A - POINT DE PASSAGE", L"A - WEGPUNKT", L"A - PUNTO DI PASSAGGIO", L"A - PUNTO DE RUTA"}},
+    {L"X - BACK TO YOU", NULL, {L"X - REVENIR A VOUS", L"X - ZURÜCK ZU IHNEN", L"X - TORNA A TE", L"X - VOLVER A TI"}},
+    {L"MINIMAP ONLY", NULL, {L"MINI-CARTE SEULE", L"NUR MINIKARTE", L"SOLO MINIMAPPA", L"SOLO MINIMAPA"}},
+    {L"THE GAME'S ARROWS HIDDEN: PHONES AND TARGETS ON THE MINIMAP ONLY", NULL,
+     {L"FLECHES DU JEU CACHEES : TELEPHONES ET CIBLES SUR LA MINI-CARTE SEULE",
+      L"PFEILE DES SPIELS AUS: TELEFONE UND ZIELE NUR AUF DER MINIKARTE",
+      L"FRECCE DEL GIOCO NASCOSTE: TELEFONI E BERSAGLI SOLO SULLA MINIMAPPA",
+      L"FLECHAS DEL JUEGO OCULTAS: TELÉFONOS Y OBJETIVOS SOLO EN EL MINIMAPA"}},
+    {L"THE GAME'S ARROWS AS ALWAYS, WITH THE MINIMAP", NULL,
+     {L"LES FLECHES DU JEU COMME TOUJOURS, AVEC LA MINI-CARTE", L"DIE PFEILE DES SPIELS WIE IMMER, MIT DER MINIKARTE",
+      L"LE FRECCE DEL GIOCO COME SEMPRE, CON LA MINIMAPPA", L"LAS FLECHAS DEL JUEGO COMO SIEMPRE, CON EL MINIMAPA"}},
+    {L"MINIMAP STYLE", NULL, {L"STYLE MINI-CARTE", L"MINIKARTEN-STIL", L"STILE MINIMAPPA", L"ESTILO MINIMAPA"}},
+    {L"SCANNER", NULL, {L"SCANNER", L"SCANNER", L"SCANNER", L"ESCÁNER"}},
+    {L"RADAR", NULL, {L"RADAR", L"RADAR", L"RADAR", L"RADAR"}},
+    {L"A POLICE SCANNER IN THE STYLE OF THE HUD", NULL,
+     {L"UN SCANNER DE POLICE DANS LE STYLE DU HUD", L"EIN POLIZEISCANNER IM STIL DES HUD",
+      L"UNO SCANNER DELLA POLIZIA NELLO STILE DELL'HUD", L"UN ESCÁNER POLICIAL CON EL ESTILO DEL HUD"}},
+    {L"A PLAIN ROUND RADAR, AS IN GTA3", NULL,
+     {L"UN SIMPLE RADAR ROND, COMME DANS GTA3", L"EIN SCHLICHTES RUNDES RADAR, WIE IN GTA3", L"UN SEMPLICE RADAR ROTONDO, COME IN GTA3",
+      L"UN RADAR REDONDO SENCILLO, COMO EN GTA3"}},
     {L"VIBRATION", NULL, {L"VIBRATIONS", L"VIBRATION", L"VIBRAZIONE", L"VIBRACIÓN"}},
     {L"TWIN STICK", NULL, {L"DOUBLE STICK", L"TWIN-STICK", L"DOPPIO STICK", L"DOBLE STICK"}},
     {L"DEFAULT KEYS", NULL, {L"CONTROLES PAR DEFAUT", L"STANDARDSTEUERUNG", L"COMANDI PREDEFINITI", L"CONTROLES PREDETERMINADOS"}},
@@ -531,6 +597,12 @@ const char* ScreenName(Id id)
             return "gl_ambient_occlusion";
         case kFireEffects:
             return "gl_fire_effects";
+        case kMinimap:
+            return "port_minimap";
+        case kMinimapOnly:
+            return "port_minimap_only";
+        case kMinimapSkin:
+            return "port_minimap_skin";
         default:
             return "car_headlights";
     }
@@ -909,6 +981,10 @@ Id Requirement(Id id)
     {
         return kLighting;
     }
+    if (id == kMinimapOnly || id == kMinimapSkin)
+    {
+        return kMinimap;
+    }
     return id == kAimCamera || id == kStrafeAnimation || id == kCrosshair ? kControls : kCount;
 }
 
@@ -982,6 +1058,21 @@ bool Autosave()
     return Screen(kAutosave) != 0;
 }
 
+bool Minimap()
+{
+    return Screen(kMinimap) != 0;
+}
+
+bool MinimapOnly()
+{
+    return Screen(kMinimapOnly) != 0;
+}
+
+s32 MinimapSkin()
+{
+    return Clamp(Screen(kMinimapSkin), 0, kNumMinimapSkins - 1);
+}
+
 bool Retry()
 {
     return Screen(kRetry) != 0;
@@ -1050,6 +1141,13 @@ const wchar_t* Help(Id id)
             return L"SOFT SHADE IN CORNERS AND AT THE FOOT OF WALLS";
         case kFireEffects:
             return L"HEAT HAZE, SMOKE AND EMBERS AROUND FIRES";
+        case kMinimap:
+            return L"A MAP OF THE STREETS AROUND YOU, WITH JOBS AND TARGETS";
+        case kMinimapOnly:
+            return Screen(id) ? L"THE GAME'S ARROWS HIDDEN: PHONES AND TARGETS ON THE MINIMAP ONLY"
+                              : L"THE GAME'S ARROWS AS ALWAYS, WITH THE MINIMAP";
+        case kMinimapSkin:
+            return MinimapSkin() ? L"A PLAIN ROUND RADAR, AS IN GTA3" : L"A POLICE SCANNER IN THE STYLE OF THE HUD";
 #if defined(GTA2_PORT_SDL)
         case kPreset:
         {
@@ -1267,6 +1365,9 @@ void Value(Id id, wchar_t* pOut)
         case kSafeArea:
             swprintf(pOut, L"%d", SafeAreaPercent());
             break;
+        case kMinimapSkin:
+            wcscpy(pOut, Translate(kMinimapSkins[MinimapSkin()]));
+            break;
         case kControls:
             wcscpy(pOut, Translate(TwinStick() ? L"TWIN STICK" : L"CLASSIC"));
             break;
@@ -1444,6 +1545,8 @@ void Change(Id id, s32 delta)
         case kKfRespawn:
         case kAmbientOcclusion:
         case kFireEffects:
+        case kMinimap:
+        case kMinimapOnly:
             gRegistry.Set_Screen_Setting(ScreenName(id), Screen(id) ? 0 : 1);
             break;
         case kInfiniteLives:
@@ -1516,6 +1619,9 @@ void Change(Id id, s32 delta)
             sHudScale = Clamp(HudScalePercent() + delta * 10, kMinHudScale, kMaxHudScale);
             gRegistry.Set_Screen_Setting(ScreenName(id), sHudScale);
             RefreshHud();
+            break;
+        case kMinimapSkin:
+            gRegistry.Set_Screen_Setting(ScreenName(id), Wrap(MinimapSkin() + delta, kNumMinimapSkins));
             break;
         case kSafeArea:
             sSafeArea = Clamp(SafeAreaPercent() + delta, 0, kMaxSafeArea);

@@ -172,7 +172,7 @@ Discord's invite in the browser, and a line above the address says network play 
 (`port/src/pause_menu.cpp`, not while a chat line is typed) over the game going on. Nothing is paused: the client keeps
 receiving and simulating, and sends no controls while the menu shows, so its player stands still. Its keys reach neither
 the game nor the server. It has RESUME, READY or NOT READY in a warmup (`/ready`), VOTE YES and VOTE NO under an open
-vote's question (`/yes`, `/no`), PLAYERS (the scoreboard, below, with "Esc: back"), GRAPHICS, DISPLAY, SOUND and CONTROLS (TWIN STICK with its settings and ZOOM greyed: they are off in
+vote's question (`/yes`, `/no`), PLAYERS (the scoreboard, below, with "Esc: back"), GRAPHICS, DISPLAY, SOUND and CONTROLS (TWIN STICK and MINIMAP with their settings and ZOOM greyed: they are off in
 a network game), and LEAVE GAME, whose question LEAVE (Enter, Y, a pad's A) or CANCEL (N, Escape) answers. A round's
 fresh game closes it. Leaving leaves the server and goes back to the network page
 as a single player again. So does a client that lost the server for good, was kicked, or hasn't the next map's files,

@@ -201,7 +201,7 @@ struct SCR_CHAR_AREA_ANY : SCR_CMD_HEADER
 {
     SCR_SLOT(ScriptThread) mScriptThread; // 0x8
     s16 mUnusedC; // 0xC
-    u16 mUnusedE; // 0xE
+    u16 mThreadStartCmd; // 0xE: read as SCR_THREAD's by the trigger it spawns
     Fix16 mX; // 0x10
     Fix16 mY; // 0x14
     Fix16 mZ; // 0x18

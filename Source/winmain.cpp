@@ -65,9 +65,11 @@
 #include "sprite.hpp"
 #include "TextTable.hpp"
 #if defined(GTA2_PORT)
-// Port: AUTOSAVE, the frame loop, the settings menu, RETRY JOBS and INFINITE LIVES.
+// Port: AUTOSAVE, the places explored, the frame loop, the MINIMAP, the settings menu, RETRY JOBS and INFINITE LIVES.
 #include "../port/src/autosave.hpp"
+#include "../port/src/explored.hpp"
 #include "../port/src/frame_loop.hpp"
+#include "../port/src/minimap.hpp"
 #include "../port/src/net_hooks.hpp" // the network game's hooks (port/docs/netcode.md)
 #include "../port/src/options_menu.hpp"
 #include "../port/src/retry.hpp"
@@ -999,10 +1001,11 @@ EXPORT void __stdcall InitializeGame()
 
     gGame_0x40->LoadGameFiles();
 #if defined(GTA2_PORT)
-    // Port: AUTOSAVE and RETRY JOBS start with the level; a church save goes to plyslotN.svg, never over the file
-    // the level was loaded from (an autosave, a copy or a checkpoint).
+    // Port: AUTOSAVE, RETRY JOBS and the places explored start with the level; a church save goes to plyslotN.svg,
+    // never over the file the level was loaded from (an autosave, a copy or a checkpoint).
     PortAutosave::Start();
     PortRetry::Start();
+    PortExplored::Start(gGameSession.GetSaveName());
     gGameSession.SetSaveFileName("");
 #endif
     gGame_0x40->BootGame();
@@ -1012,8 +1015,9 @@ EXPORT void __stdcall InitializeGame()
     sbForceGameUpdate = false;
     sbInputsPending = true;
 #if defined(GTA2_PORT)
-    // Port: the frame loop's backlog and interpolation start over with the game.
+    // Port: the frame loop's backlog and interpolation start over with the game; the MINIMAP's map is built for the level.
     PortFrameLoop::Reset();
+    PortMinimap::Reset();
 #endif
 }
 

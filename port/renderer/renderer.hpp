@@ -93,6 +93,7 @@ class IRenderer
     // Triangles (count multiple of 3).
     virtual void DrawTriangles(const RVertex* pVerts, s32 count, RTexture* pTex, u32 state) = 0;
 
+    // Later draws only inside that rectangle (screen pixels, right and bottom excluded); none for one covering the frame.
     virtual void SetClipRect(f32 left, f32 top, f32 right, f32 bottom) = 0;
 
     virtual const RenderOptions& Options() const = 0;

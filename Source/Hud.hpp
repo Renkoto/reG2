@@ -526,6 +526,10 @@ class Hud_Arrow
     EXPORT void Service();
     EXPORT void DrawArrow();
     EXPORT void SetPlayerArrowColour(Ped* pPed);
+#if defined(GTA2_PORT)
+    // Port: an arrow outside mArrows (the MAP's waypoint), started as AllocArrow starts the one in slot idx
+    void PortStart(s32 idx);
+#endif
 
     // 9.6f inline 0x4C6F80
     inline bool HasNeitherTarget() const

@@ -1,13 +1,15 @@
 #define FIX16_POINT_ZERO kFpZero_7064C0
 #include "Hud.hpp"
 #if defined(GTA2_PORT)
-// Port: AUTOSAVE, RETRY JOBS, the pause menu, the day and night cycle, the frame loop and TWIN STICK on the HUD.
+// Port: AUTOSAVE, RETRY JOBS, the pause menu, the day and night cycle, the frame loop, TWIN STICK and the MINIMAP on
+// the HUD.
 #include "../port/src/autosave.hpp"
 #include "../port/src/retry.hpp"
 #include "../port/src/pause_menu.hpp"
 #include "../port/src/day_night.hpp"
 #include "../port/src/frame_loop.hpp"
 #include "../port/src/twin_stick.hpp"
+#include "../port/src/minimap.hpp"
 #endif
 #include "hud_message_priority.hpp"
 #include "hud_brief_priority.hpp"
@@ -2446,6 +2448,14 @@ inline void Hud_Arrow::SetMinRadiusPos(s32 steps)
     mMinRadiusPos = kArrowRadiusOffset + kArrowMinRadiusStep * steps;
 }
 
+#if defined(GTA2_PORT)
+void Hud_Arrow::PortStart(s32 idx)
+{
+    Reset();
+    SetMinRadiusPos(16 - idx);
+}
+#endif
+
 MATCH_FUNC(0x5d4400)
 void Hud_Brief::SetHudBrief(s32 priority, const char_type* pTextIdStr)
 {
@@ -3492,7 +3502,10 @@ void Hud::DrawGui()
         SetFullAmbient();
         mPlayerStats.DrawPlayerStats();
 #if defined(GTA2_PORT)
-        // Port: the CLOCK, SHOW FPS, SAVING, the RETRY hint and the TWIN STICK reticle with the HUD.
+        // Port: the MINIMAP and the waypoint's arrow, the CLOCK, SHOW FPS, SAVING, the RETRY hint and the TWIN STICK
+        // reticle with the HUD.
+        PortMinimap::Draw();
+        PortMinimap::DrawWaypointArrow();
         PortDayNight::DrawClock();
         PortFrameLoop::DrawFps();
         PortAutosave::Draw();
@@ -3510,6 +3523,10 @@ void Hud::DrawGui()
         mBrief.DrawBrief();
         mPagers.DrawPagers();
         mTexts.Service();
+#if defined(GTA2_PORT)
+        // Port: with MINIMAP ONLY, phones and targets on the minimap alone, while it shows.
+        if (!PortMinimap::HidesArrows())
+#endif
         mArrows.DrawArrows();
         mMpMessage.Draw();
         mMessage.DrawMessage();
@@ -3543,6 +3560,10 @@ void Hud::UpdateHUD()
     mPagers.UpdatePagers();
     mTexts.RemoveExpired();
     mArrows.UpdateArrows();
+#if defined(GTA2_PORT)
+    // Port: the MINIMAP's and the MAP's places explored, pins and waypoint arrow, moved as the game's arrows are
+    PortMinimap::Update();
+#endif
     mGangRespectBars.UpdateGangRespectBars();
     mMessage.DecrementTimeToShow();
     mMpMessage.DecrementTimer();

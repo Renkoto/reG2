@@ -251,6 +251,7 @@ export class TouchControls {
     for (const def of BUTTONS) {
       const el = add(`tbtn ${def.mode}-only${def.mode === 'game' || def.mode === 'menu' ? '' : ' game-only'}`);
       el.textContent = def.raw || labels[def.label];
+      el.dataset.label = def.label;
       el.setAttribute('aria-hidden', 'true');
       for (const side of ['right', 'bottom', 'left', 'top']) {
         const v = def[side];
@@ -389,6 +390,7 @@ export class TouchControls {
       this.root.dataset.mode = mode;
       this.release();
     }
+    this.root.toggleAttribute('data-map', (state & 32) !== 0);
     if (this.visible && navigator.getGamepads) {
       for (const pad of navigator.getGamepads()) {
         if (pad && pad.buttons.some((b) => b.pressed)) {

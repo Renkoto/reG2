@@ -1,0 +1,28 @@
+{
+ "cap": 20,
+ "rib_x": 20,
+ "rib": 12,
+ "tab_x": 33,
+ "tab_w": 44,
+ "btab_x": 0,
+ "btab_w": 0,
+ "inset": 13,
+ "lamps": [
+  {
+   "name": "gang",
+   "anchor": "tab",
+   "x": 45,
+   "y": 2,
+   "w": 20,
+   "h": 9
+  },
+  {
+   "name": "hostile",
+   "anchor": "tr",
+   "x": 99,
+   "y": 4,
+   "w": 7,
+   "h": 7
+  }
+ ]
+}

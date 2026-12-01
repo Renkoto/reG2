@@ -43,9 +43,6 @@ def inset_with_pois(d, data, s):
         put(I['frenzy'], x, y)
     for gg in data['garages']:
         put(I['garage'], gg['x'], gg['y'])
-    for t, x, y, w, h, n in F.ZONES:
-        if t == 16:
-            put(I['restart'], x + w / 2, y + h / 2)
     for oid, (x, y, z) in data['phones']:
         put(I['phone_info' if oid == 163 else 'phone_%d' % oid], x, y)
     for (x, y, w, h) in data['save']:

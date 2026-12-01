@@ -6,6 +6,9 @@
 #include "gtx_0x106C.hpp"
 #include "sprite.hpp"
 #include "memory.hpp"
+#if defined(GTA2_PORT)
+#include "../port/src/player_looks.hpp"
+#endif
 
 DEFINE_GLOBAL(TextureCache*, gTextureCache_15D8, 0x705064);
 
@@ -196,6 +199,26 @@ inline void RemapTextureSet::AllocOfType(s32 sprite_type, s32 pal_type)
     Alloc(gGtx_0x106C->GetSpriteBaseOfType(sprite_type), gGtx_0x106C->GetPaletteBaseOfType(pal_type), sprite_type, pal_type);
 }
 
+#if defined(GTA2_PORT)
+// Port: registers palette pSrc at a hue from 180 to 300, each entry keeping its HSV saturation and value
+static void PortRegisterHuePalette(const u32* pSrc, s32 palId, s32 hue)
+{
+    u32* pDst = new u32[256 * 64]; // gbh_RegisterPalette's layout: entry i 64 dwords after entry i - 1
+    for (s32 i = 0; i < 256; i++)
+    {
+        const u32 c = pSrc[i * 64];
+        const u32 r = c >> 16 & 0xFF, g = c >> 8 & 0xFF, b = c & 0xFF;
+        const u32 hi = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const u32 lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        // Blue the highest; up to 240 red the lowest, past it green
+        const u32 mid = hue < 240 ? hi - (hi - lo) * (hue - 180) / 60 : lo + (hi - lo) * (hue - 240) / 60;
+        pDst[i * 64] = (c & 0xFF000000) | (hue < 240 ? lo << 16 | mid << 8 : mid << 16 | lo << 8) | hi;
+    }
+    pgbh_RegisterPalette(palId, reinterpret_cast<DWORD*>(pDst));
+    delete[] pDst;
+}
+#endif
+
 MATCH_FUNC(0x5B9350)
 void TextureCache::LoadStyleTextures()
 {
@@ -226,6 +249,27 @@ void TextureCache::LoadStyleTextures()
     LoadCarDamageTextures();
 
     mpSharedTexture = pgbh_RegisterTexture(128, 128, NULL, 0, 0);
+
+#if defined(GTA2_PORT)
+    // Port: user sprites 0 and 1 at hues of their own (kPortArrowPalette): the MAP waypoint's cyan, the fireman look's
+    // purple. Their palettes are freed with the game's (FreePals)
+    static const s16 kArrowHues[] = {190, 280};
+    if (gGtx_0x106C->GetSpriteBaseOfType(sprite_types_enum::user_6))
+    {
+        mPortArrows.Alloc(2, 1, sprite_types_enum::user_6, kPortArrowPalette);
+        for (s16 i = 0; i < 2; i++)
+        {
+            const u16 sprite_idx = gGtx_0x106C->GetSpriteTrueIndex(sprite_types_enum::user_6, i);
+            sprite_index* pSpriteIndex = gGtx_0x106C->get_sprite_index(sprite_idx);
+            const s16 true_pal = gGtx_0x106C->GetTruePalette(palette_types_enum::sprites_2, sprite_idx);
+            PortRegisterHuePalette(reinterpret_cast<u32*>(gGtx_0x106C->GetPalData(gGtx_0x106C->get_phys_pal(true_pal))),
+                                   mPalCount,
+                                   kArrowHues[i]);
+            mPortArrows.mpTextures[i] =
+                pgbh_RegisterTexture(pSpriteIndex->mWidth, pSpriteIndex->mHeight, pSpriteIndex->mpData, mPalCount++, 1);
+        }
+    }
+#endif
 }
 
 MATCH_FUNC(0x5B94F0)
@@ -256,6 +300,11 @@ STexture* TextureCache::GetSpriteTexture(s32 sprite_type, u16 sprite_id, s32 pal
         case palette_types_enum::user_remaps_7:
             result = mUserRemapTextures.GetRemappedTexture(sprite_id, remap);
             break;
+#if defined(GTA2_PORT)
+        case kPortArrowPalette: // Port: built by LoadStyleTextures
+            result = mPortArrows.GetRemappedTexture(sprite_id, remap);
+            break;
+#endif
         default:
             result = NULL;
             break;

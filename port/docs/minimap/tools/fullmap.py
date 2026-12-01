@@ -91,30 +91,50 @@ def gang_colour(arrow):
 
 # ---------------------------------------------------------------- our own HUD-style badges (original art)
 G5 = {
-    'cross': ["..#..", "#####", "..#..", "..#..", "..#.."],
-    'plus': ["..#..", "..#..", "#####", "..#..", "..#.."],
-    'bars': ["#.#.#", "#.#.#", "#.#.#", "#.#.#", "#.#.#"],
+    'cross': ["..#..", "..#..", "#####", "..#..", "..#..", "..#..", "..#.."],
     'T': ["#####", "..#..", "..#..", "..#..", "..#.."],
-    'P': ["####.", "#...#", "####.", "#....", "#...."],
     'G': [".###.", "#....", "#.###", "#...#", ".###."],
+    'crane': ["#####", ".#..#", ".#..#", ".#.##", "###.."],
+    'flag': ["####.", "#####", "####.", "#....", "#...."],
 }
 
 
+def receiver_mask(c):
+    """A telephone receiver from the bottom left to the top right: a handle bowed toward the top left and a cup at each
+    end, drawn smooth rather than as a glyph."""
+    cx, cy, r, w = 8.4, 8.4, 4.4, 1.0
+    d = np.hypot(c.x - cx, c.y - cy)
+    handle = (np.abs(d - r) < w) & (c.x <= cx + 0.2) & (c.y <= cy + 0.2)
+    ear = sd_rrect(c, 7.0, 2.4, 11.0, 5.5, 1.1) < 0
+    mouth = sd_rrect(c, 2.4, 7.0, 5.5, 11.0, 1.1) < 0
+    return (handle | ear | mouth).astype(np.float32)
+
+
 def badge(kind, scale):
-    spec = {'save': ('disc', '#d8c8a0', 'cross', '#5a2010'), 'restart': ('disc', '#f0f0e8', 'plus', '#d02018'),
-            'arrest': ('disc', '#2848a8', 'bars', '#e8e8f0'), 'garage': ('square', '#e8b414', 'G', '#141414'),
-            'station': ('square', '#40464c', 'T', '#f0f0f0'), 'police': ('shield', '#2848a8', 'P', '#f0f0f0')}[kind]
+    spec = {'save': ('disc', '#d8c8a0', 'cross', '#5a2010'), 'garage': ('square', '#e8b414', 'G', '#141414'),
+            'station': ('square', '#40464c', 'T', '#f0f0f0'),
+            'crane': ('square', '#c84010', 'crane', '#f0f0f0'),
+            # The phones: a receiver on the game's phone colours (the job phones' green, yellow and red, the gangs'
+            # blue information phones).
+            'phone_green': ('disc', '#2c9c34', 'receiver', '#f0f0e8'), 'phone_yellow': ('disc', '#e8b414', 'receiver', '#141414'),
+            'phone_red': ('disc', '#c82018', 'receiver', '#f0f0e8'), 'phone_info': ('disc', '#2858c8', 'receiver', '#f0f0e8'),
+            # The waypoint set on the MAP, in the blue of its arrow beside the player.
+            'waypoint': ('diamond', '#40d8ff', 'flag', '#141414')}[kind]
     shape, col, gl, gcol = spec
-    c = Canvas(13, 13)
+    # The waypoint a little larger than the pins, the diamond's middle being smaller than a disc's.
+    n = 15 if shape == 'diamond' else 13
+    c = Canvas(n, n)
     if shape == 'disc':
         s = sd_circle(c, 6.5, 6.5, 6.2)
     elif shape == 'square':
         s = sd_rrect(c, 0.4, 0.4, 12.6, 12.6, 2.5)
+    elif shape == 'diamond':
+        s = mm_lib.sd_poly(c, [(7.5, 0.2), (14.8, 7.5), (7.5, 14.8), (0.2, 7.5)])
     else:
         s = np.minimum(sd_rrect(c, 0.6, 0.4, 12.4, 9, 2), mm_lib.sd_poly(c, [(0.6, 7), (12.4, 7), (6.5, 12.8)]))
     c.paint(s < 0, hexrgb('#141008'), height=0.4)
     c.paint(s < -1.0, hexrgb(col), spec=0.6, shin=24, height=0.4 + profile_bevel(-s - 1.0, 1.8, 2.0))
-    g = glyph_mask(c, G5[gl], 4.0, 4.0, 1.0)
+    g = receiver_mask(c) if gl == 'receiver' else glyph_mask(c, G5[gl], (n - len(G5[gl][0])) / 2, (n - len(G5[gl])) / 2, 1.0)
     c.paint(g * (s < -1.0), hexrgb(gcol), add=-0.5)
     c.alpha[s < 0] = 1
     rgb, _ = shade(c, ambient=0.45, ao_r=1.0, ao_k=0.3)
@@ -147,7 +167,7 @@ def icons(k):
         I['pickup_%d' % oid] = spr(CODE + s, scale=0.45 * k)
     for g in range(1, 8):
         I['gang_%d' % g] = spr(USER + 64 + g - 1, scale=1.0 * k)
-    for b in ('save', 'restart', 'arrest', 'garage', 'station', 'police'):
+    for b in ('save', 'garage', 'station', 'crane', 'phone_green', 'phone_yellow', 'phone_red', 'phone_info'):
         I[b] = badge(b, k)
     I['start'] = player_badge(k)
     return I
@@ -186,11 +206,6 @@ def render(d, ppb, k, tint_a=0.30):
 
     def put(im, bx, by):
         img.alpha_composite(im, (int(round(bx * ppb - im.width / 2)), int(round(by * ppb - im.height / 2))))
-    # zone outlines for restarts
-    for t, x, y, w, h, n in ZONES:
-        if t in (16, 20):
-            col = (240, 240, 232, 200) if t == 16 else (60, 100, 230, 220)
-            dr.rectangle((x * ppb, y * ppb, (x + w) * ppb - 1, (y + h) * ppb - 1), outline=col, width=max(1, ppb // 4))
     for (x, y, z) in d['tokens']:
         put(I['token'], x, y)
     for oid, (x, y, z) in d['pickups']:
@@ -203,16 +218,6 @@ def render(d, ppb, k, tint_a=0.30):
             key = n[:6]
             if key not in seen:
                 seen.add(key); put(I['station'], x + w / 2, y + h / 2)
-        elif t == 10 and (n.startswith('policestation') and n.endswith('1') or n == 'policehq1'):
-            put(I['police'], x + w / 2, y + h / 2)
-        elif t == 16:
-            put(I['restart'], x + w / 2, y + h / 2)
-    arrest_done = []
-    for t, x, y, w, h, n in ZONES:
-        if t == 20:
-            cx, cy = x + w / 2, y + h / 2
-            if all(abs(cx - a) + abs(cy - b) > 6 for a, b in arrest_done):
-                arrest_done.append((cx, cy)); put(I['arrest'], cx, cy)
     for g in d['garages']:
         put(I['garage'], g['x'], g['y'])
     for oid, (x, y, z) in d['phones']:
@@ -253,16 +258,12 @@ def legend(d, k=1.0):
              ('phone_178', 'mission phone, medium (yellow)', 'OBJ_DATA model 178; code remap 2'),
              ('phone_176', 'mission phone, hard (red)', 'OBJ_DATA model 176; code remap 1'),
              ('save', 'save point (church)', 'area trigger whose thread starts with DO_SAVE_GAME (.scr); our badge'),
-             ('restart', 'restart after death', 'Restart_16 zones (.gmp); our badge, white outline'),
-             ('arrest', 'restart after arrest', 'Arrest_Restart_20 zones (.gmp); our badge, blue outline'),
              ('garage', 'garage (spray / bombs / guns...)', 'car_shop_130 objects grouped (.scr); our badge'),
              ('station', 'train station', 'Railway platform zones (.gmp); our badge'),
              ('frenzy', 'kill frenzy', 'OBJ_DATA model 286 (.scr); code_obj 286 (.sty)'),
              ('token', 'secret token', 'OBJ_DATA model 266 (.scr); code_obj 9 (.sty)'),
              ('pickup_230', 'weapon and power-up pickups', 'OBJ_DATA models 200-239 (.scr); first frame of their code_obj'),
              ('start', 'player start', 'PLAYER_PED (.scr); our arrow')]
-    if any(t == 10 and n.startswith('police') for t, x, y, w, h, n in ZONES):
-        rows.insert(-3, ('police', 'police station', 'Information_10 zones named police* (.gmp); our badge'))
     H = 46 * len(rows) + 40
     img = Image.new('RGBA', (760, H), (24, 24, 26, 255)); dr = ImageDraw.Draw(img)
     dr.text((10, 8), 'Legend: %s (%s)' % ({'wil': 'Downtown', 'bil': 'Industrial', 'ste': 'Residential'}[LV], LV), font=FONT, fill=(235, 220, 160))
@@ -280,7 +281,7 @@ def main(out):
     os.makedirs(out, exist_ok=True)
     pins = os.path.join(out, 'pins'); os.makedirs(pins, exist_ok=True)
     for k in (1, 2):
-        for b in ('save', 'restart', 'arrest', 'garage', 'station', 'police'):
+        for b in ('save', 'garage', 'station', 'crane', 'phone_green', 'phone_yellow', 'phone_red', 'phone_info', 'waypoint'):
             badge(b, k).save(os.path.join(pins, '%s_%dx.png' % (b, k)))
     d = parse()
     full = render(d, 4, 1.0)

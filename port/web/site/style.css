@@ -211,6 +211,8 @@ body.touch-on #game-bar { top: calc(env(safe-area-inset-top) + 21%); right: calc
 #touch[data-mode="menu"] .game-only, #touch:not([data-mode="menu"]) .menu-only,
 #touch:not([data-mode="classic"]) .classic-only, #touch:not([data-mode="twin"]) .twin-only,
 #touch:not([data-mode="car"]) .car-only { display: none; }
+/* The MAP has its own buttons there, and a tap on it sets the waypoint. */
+#touch[data-map] [data-label="ok"] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

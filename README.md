@@ -107,6 +107,21 @@ the gamepad.
 
 ![Twin stick](docs/images/pc_twin_stick.gif)
 
+**Minimap.** DISPLAY > MINIMAP (off by default) adds a small map of the streets around you in the bottom left
+corner, with the gangs' icons, the job's targets and the places you have found. MINIMAP STYLE picks its look: a police
+scanner drawn in the HUD's style, or a round radar as in GTA3.
+
+<p>
+  <img src="docs/images/pc_minimap_scanner.png" width="49%" alt="The minimap as a police scanner">
+  <img src="docs/images/pc_minimap_radar.png" width="49%" alt="The minimap as a round radar">
+</p>
+
+**City map.** MAP in the pause menu, or M in a game, shows the whole city with its districts and the gangs'
+territories, and the church where you save. Garages, phones and other places appear on it once you have been near
+them, and the streets you have yet to visit stay dark. Zoom in, look around and set a waypoint: an arrow then leads you there.
+
+![The map of Residential, partly explored](docs/images/pc_city_map.png)
+
 **And also** 3D sound, camera zoom, HUD scale, a frame rate counter. The new menus follow the game's language, as far as your
 copy of the game has it.
 

@@ -440,17 +440,36 @@ DWORD port_DikFromScancode(SDL_Scancode sc)
     return Dik(sc);
 }
 
-int port_KeyLetter(int dik)
+int port_KeyChar(int dik)
 {
     for (int sc = 0; sc < SDL_SCANCODE_COUNT; sc++)
     {
         if (dik && Dik(static_cast<SDL_Scancode>(sc)) == static_cast<DWORD>(dik))
         {
             const SDL_Keycode key = SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(sc), SDL_KMOD_NONE, false);
-            return key >= 'a' && key <= 'z' ? static_cast<int>(key - 'a' + 'A') : 0;
+            return key >= 'a' && key <= 'z' ? static_cast<int>(key - 'a' + 'A') : (key > ' ' && key < 0x7F ? static_cast<int>(key) : 0);
         }
     }
     return 0;
+}
+
+int port_KeyLetter(int dik)
+{
+    const int c = port_KeyChar(dik);
+    return c >= 'A' && c <= 'Z' ? c : 0;
+}
+
+// The key held now on a keyboard, for what moves while it is (the pause menu's MAP).
+bool port_DikHeld(DWORD dik)
+{
+    for (Device* pDev : sDevices)
+    {
+        if (dik < 256 && pDev->mKeys[dik])
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 void port_PushKey(DWORD dik, bool down)

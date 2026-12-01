@@ -9,6 +9,7 @@
 #include "Player.hpp"
 #include "ScriptManager.hpp"
 #include "char.hpp"
+#include "explored.hpp"
 #include "map_0x370.hpp"
 #include "sprite.hpp"
 #include <stdio.h>
@@ -85,6 +86,57 @@ bool ReadScript(const char_type* pScriptName, Script* pScript)
         fread(&pScript->mData[0], 1, kScriptDataSize, pFile) == kScriptDataSize;
     fclose(pFile);
     return ok;
+}
+
+// The port's own part after the game's, which ScriptManager::LoadSave does not read: a tag, a version (1: PortExplored's
+// cells; a later one adds after them) and the size of what follows.
+struct ExtraHeader
+{
+    char mTag[4];
+    u32 mVersion;
+    u32 mSize;
+};
+const char kExtraTag[4] = {'r', 'e', 'G', '2'};
+const u32 kExtraVersion = 1;
+const u32 kMaxExtraBytes = 64 * 1024;
+
+// The save and the map changes as ScriptManager::LoadSave reads them, the file then after them: false if cut short.
+bool SkipGameParts(FILE* pFile, SaveData* pSave)
+{
+    bool complete = fread(pSave, sizeof(*pSave), 1, pFile) == 1;
+    const u32 limits[3] = {kMaxColumnBytes, kMaxBlockBytes, kMaxDmapInfoBytes};
+    const u32 units[3] = {sizeof(u32), sizeof(gmp_block_info), sizeof(gmp_dmap_info)};
+    for (s32 i = 0; i < 3 && complete; i++)
+    {
+        u32 len;
+        complete = fread(&len, sizeof(len), 1, pFile) == 1 && len <= limits[i] && len % units[i] == 0 &&
+            fseek(pFile, static_cast<long>(len), SEEK_CUR) == 0;
+    }
+    return complete;
+}
+
+// After the game's parts: the size of the port's part, the file then at its data; 0 if the file ends there (a save
+// of the original or an older build), -1 if anything else follows.
+s32 ExtraSize(FILE* pFile)
+{
+    const long start = ftell(pFile);
+    if (fseek(pFile, 0, SEEK_END) != 0 || start < 0)
+    {
+        return -1;
+    }
+    const long end = ftell(pFile);
+    if (end == start)
+    {
+        return 0;
+    }
+    ExtraHeader header;
+    if (fseek(pFile, start, SEEK_SET) != 0 || fread(&header, sizeof(header), 1, pFile) != 1 ||
+        memcmp(header.mTag, kExtraTag, sizeof(kExtraTag)) || !header.mVersion || header.mSize > kMaxExtraBytes ||
+        end - start != static_cast<long>(sizeof(header) + header.mSize))
+    {
+        return -1;
+    }
+    return static_cast<s32>(header.mSize);
 }
 
 bool IsSavedCounter(const SCR_CMD_HEADER* pCmd)
@@ -389,6 +441,12 @@ bool Write(const char_type* pFileName, const Part* pParts, s32 count)
     {
         ok = !pParts[i].mSize || fwrite(pParts[i].mData, pParts[i].mSize, 1, pFile) == 1;
     }
+    ExtraHeader extra;
+    memcpy(extra.mTag, kExtraTag, sizeof(kExtraTag));
+    extra.mVersion = kExtraVersion;
+    extra.mSize = PortExplored::kBytes;
+    ok = ok && fwrite(&extra, sizeof(extra), 1, pFile) == 1 &&
+        fwrite(PortExplored::Bits(), PortExplored::kBytes, 1, pFile) == 1;
     ok = pFile && fclose(pFile) == 0 && ok;
     sWritten = ok && Commit(temp, pFileName);
     if (!sWritten)
@@ -422,20 +480,7 @@ bool IsValid(const char_type* pFileName, Header* pHeader)
         return false;
     }
     SaveData save;
-    bool complete = fread(&save, sizeof(save), 1, pFile) == 1;
-    const u32 limits[3] = {kMaxColumnBytes, kMaxBlockBytes, kMaxDmapInfoBytes};
-    const u32 units[3] = {sizeof(u32), sizeof(gmp_block_info), sizeof(gmp_dmap_info)};
-    for (s32 i = 0; i < 3 && complete; i++)
-    {
-        u32 len;
-        complete = fread(&len, sizeof(len), 1, pFile) == 1 && len <= limits[i] && len % units[i] == 0 &&
-            fseek(pFile, static_cast<long>(len), SEEK_CUR) == 0;
-    }
-    if (complete)
-    {
-        const long end = ftell(pFile);
-        complete = fseek(pFile, 0, SEEK_END) == 0 && ftell(pFile) == end;
-    }
+    const bool complete = SkipGameParts(pFile, &save);
     fclose(pFile);
     if (!complete)
     {
@@ -488,6 +533,21 @@ bool IsValid(const char_type* pFileName, Header* pHeader)
         pHeader->mJob.mLaunch = job ? save.mPlayerAndWorldStats.mPad8E : 0;
     }
     return true;
+}
+
+bool ReadExtra(const char_type* pFileName, void* pOut, u32 size)
+{
+    FILE* pFile = fopen(pFileName, "rb");
+    if (!pFile)
+    {
+        return false;
+    }
+    SaveData save;
+    const s32 extra = SkipGameParts(pFile, &save) ? ExtraSize(pFile) : -1;
+    const u32 read = extra < 0 ? 0 : static_cast<u32>(extra) < size ? static_cast<u32>(extra) : size;
+    const bool ok = read && fread(pOut, read, 1, pFile) == 1;
+    fclose(pFile);
+    return ok;
 }
 
 bool HasAutosave(u8 slot, u8 mainStage)

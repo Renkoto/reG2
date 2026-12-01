@@ -42,6 +42,9 @@ enum Result
 
 // The gamepad gave the last input.
 bool PadMode();
+// What is printed on the key at that DIK code's position in the keyboard's layout (Q, E and M as on a US keyboard where
+// it is unknown): the keys that work by position are labelled with it.
+wchar_t KeyCap(s32 dik);
 
 // On the main page; in game it starts with RESUME and ends with QUIT GAME.
 void Open();
@@ -52,6 +55,14 @@ void OfferRetry(PortSaves::Checkpoint kind, s32 money, long long time, const Por
 void OfferStatistics(s32 rows);
 // On that page: true, with the layout's top of its first row and the distance between rows.
 bool OnStatistics(f32* pTop, f32* pStep);
+// After Open in game: MAP above STATISTICS, the whole city (minimap.hpp), which the pause menu draws and moves.
+void OfferMap();
+bool OnMap();
+// After Open in game and OfferMap: straight to the MAP (its key, M).
+void ShowMap();
+// A text in the pages' font (small: the frontend's smaller one), translated from its English, its top left at a screen
+// position, at that scale; its width on the screen. Needs the frontend's style.
+f32 ScreenText(const wchar_t* pEnglish, f32 x, f32 y, f32 scale, bool small, bool draw = true);
 // After Open in game: MISSION TRANSCRIPT under STATISTICS, a page with briefs of that height (0: NO MESSAGES YET).
 void OfferTranscript(f32 height);
 // On that page: true; either way the layout's top of the briefs and the height they may take.

@@ -2,7 +2,7 @@
 # glass overlay, and where the map and markers go, all in native HUD pixels (640x480 HUD space).
 import numpy as np
 from mm_lib import (SS, Canvas, hexrgb, sd_circle, sd_rrect, sd_chamfer, blur, profile_round,
-                    profile_bevel, shade, glyph_mask, GLYPHS, sd_poly)
+                    profile_bevel, shade, glyph_mask, GLYPHS, sd_poly, shade_hard)
 
 
 class Design:
@@ -443,3 +443,141 @@ def gps_handheld():
 
 BUILDERS = [respect_ring, pager_handset, steel_plate, compass_dial]
 BUILDERS2 = [tube_frame, police_scanner, dash_gauge, gps_handheld]
+
+
+# Device frames for a 9-slice or a fixed size (the 3DS bottom screen's 110x110 slot, the PC minimap's skins), in the
+# respect meters' dark warm brown. Edge details repeat every 4 px; make_frames.py rebuilds edges from a strip.
+GUNMETAL = hexrgb('#6a6052')
+
+
+def _nine(d, cap, rib, tab_w, btab_w=0, inset=13):
+    d.nine = dict(cap=cap, rib_x=cap, rib=rib, tab_x=(d.W - tab_w) // 2, tab_w=tab_w,
+                  btab_x=(d.W - btab_w) // 2 if btab_w else 0, btab_w=btab_w, inset=inset)
+
+
+def _housing(c, sd, rgb, spec, shin, bevel, height):
+    """Moulded shell: a quarter-round bevel `bevel` px wide up to a flat top at `height`."""
+    c.paint(sd < 0, rgb, spec=spec, shin=shin,
+            height=profile_round(np.minimum(-sd, bevel), 2 * bevel, height) + np.where(-sd > bevel, height, 0))
+
+
+def _screw(c, x, y, r, rgb, top):
+    """A domed screw with a hex socket."""
+    s = sd_circle(c, x, y, r)
+    c.paint(s < 0, rgb, spec=1.4, shin=60, height=top + profile_round(-s, r, r * 0.6))
+    c.paint(sd_circle(c, x, y, r * 0.42) < 0, hexrgb('#060608'), add=-0.9)
+
+
+def _lamp_sprite(d, name, anchor, box, shape, rib_x0=None):
+    """A lit lamp the game draws over the frame's dark one at `box`, white glass to be tinted by a vertex colour."""
+    c = Canvas(d.W, d.H)
+    sd = shape(c)
+    c.paint(sd < 0, (215, 215, 215), spec=1.3, shin=40, height=profile_round(-sd, 3.0, 1.4))
+    if rib_x0 is not None:
+        c.alb[_lens_ribs(c, sd, rib_x0)] *= 0.5
+    c.emit[sd < 0] += 0.05 + 0.3 * np.clip(-sd / 2.5, 0, 1)[sd < 0, None]
+    c.alpha[sd < 0] = 1
+    d.lamps = getattr(d, 'lamps', []) + [(name, anchor, box, shade(c, ambient=0.25, diffuse=1.0, ao_r=0.8, ao_k=0.4)[0], c.alpha)]
+
+
+def _lens_ribs(c, sd, x0):
+    return (sd < -0.8) & (np.abs(((c.x - x0) / 2.5) % 1 - 0.5) < 0.16)
+
+
+def _lamp(c, shape, top):
+    """The status lamp unlit: dark glass with a glint."""
+    sd = shape(c)
+    c.paint(sd < 0, hexrgb('#1a1c1e'), spec=1.4, shin=60, height=top + profile_round(-sd, 3.0, 1.4))
+
+
+def _finish(d, c, screen):
+    d.canvas = c
+    d.rgb = shade_hard(c)
+    n = d.nine['inset']
+    d.screen_sd = screen; d.screen_box = (n, n, d.W - n, d.H - n); d.center = (d.W / 2, d.H / 2)
+    c.sw, c.sh = d.W - 2 * n, d.H - 2 * n
+    d.glass = _glass(c, screen, d.W / 2, d.H / 2, 'rect')
+    d.map_style = 'colour'; d.rotates = False
+    return d
+
+
+def police_scanner2(W=110, H=110):
+    """J: a police scanner in dark brown anodised metal: a light bar with one lens and an N, a small lamp top right,
+    a deep CRT well with a metal lip, vent slots on the right, two knurled knobs below. W - 110 even keeps the light
+    bar on whole pixels."""
+    d = Design(); d.name = 'J_police_scanner'; d.title = 'J  Police scanner'
+    d.W, d.H = W, H
+    dx = (W - 110) // 2  # the light bar's shift from its place at 110 wide
+    _nine(d, cap=20, rib=12, tab_w=44)
+    c = Canvas(W, H)
+    body = sd_rrect(c, 0.5, 0.5, W - 0.5, H - 0.5, 11)
+    _housing(c, body, hexrgb('#3a2b1e'), 0.9, 45, 4.5, 6.0)
+    c.h_[np.abs(body + 2.5) < 0.45] -= 0.9
+    bar = sd_rrect(c, 34 + dx, 0.5, 76 + dx, 12.5, 4)
+    c.paint(bar < 0, hexrgb('#0c0c0e'), spec=0.8, shin=40, height=6.0 + profile_round(np.minimum(-bar, 1.5), 3.0, 1.5))
+    # the bar's lens, unlit glass the game lights in the territory's gang colour, with the N left of it
+    lens = lambda cc: sd_rrect(cc, 45.5 + dx, 2.5, 64.5 + dx, 10.5, 3)
+    sd = lens(c)
+    c.paint(sd < 0, hexrgb('#34343a'), spec=1.4, shin=50, height=7.5 + profile_round(-sd, 4.0, 2.2))
+    c.alb[_lens_ribs(c, sd, 45.5 + dx)] *= 0.55
+    c.paint(glyph_mask(c, GLYPHS['N'], 38.0 + dx, 4.0, 1.0), hexrgb('#e8eae8'), add=0.3)
+    for x in (68.5 + dx, 71.0 + dx):
+        c.paint(sd_rrect(c, x, 4.0, x + 1.2, 9.0, 0.5) < 0, hexrgb('#4a4a50'), spec=0.6, add=-0.4)
+    vent = (c.x > W - 7.5) & (c.x < W - 2.5) & (c.y > 20) & (c.y < H - 20) & ((((c.y - 20) % 4) - 1.5) ** 2 < 1.0)
+    c.paint(vent, hexrgb('#030304'), add=-2.0)
+    _screw(c, 7.0, 7.0, 3.2, GUNMETAL, 6.0)
+    # the small lamp top right, unlit: the game lights it red when the gang hates the player, else green
+    ring = sd_circle(c, W - 7.5, 7.5, 4.6)
+    c.paint(ring < 0, GUNMETAL, spec=1.4, shin=60, height=6.0 + profile_round(-ring, 1.6, 1.0))
+    small = lambda cc: sd_circle(cc, W - 7.5, 7.5, 3.0)
+    _lamp(c, small, 6.4)
+    for x, a in ((8.5, -2.3), (W - 8.5, -0.9)):
+        y = H - 8.5
+        k = sd_circle(c, x, y, 5.6)
+        ang = np.arctan2(c.y - y, c.x - x)
+        c.paint(k < 0, hexrgb('#141416'), spec=1.2, shin=50, height=6.0 + profile_round(np.minimum(-k, 1.8), 3.6, 2.4)
+                + np.where(-k > 1.8, 2.4, 0) + 0.5 * np.cos(ang * 12) * (k > -1.6))
+        c.paint(sd_circle(c, x, y, 3.4) < 0, GUNMETAL, spec=1.4, shin=60)
+        p = sd_poly(c, [(x + 0.7 * np.cos(a + 1.57), y + 0.7 * np.sin(a + 1.57)), (x + 3.2 * np.cos(a), y + 3.2 * np.sin(a)),
+                        (x - 0.7 * np.cos(a + 1.57), y - 0.7 * np.sin(a + 1.57))])
+        c.paint(p < 0.2, hexrgb('#0c0c0e'), spec=0.4, add=-0.6)
+    well = sd_rrect(c, 9, 9, W - 9, H - 9, 9)
+    c.paint(well < 0, hexrgb('#0c0906'), spec=0.5, shin=30, height=6.0 - 4.5 * np.clip(-well / 3.5, 0, 1))
+    screen = sd_rrect(c, 13, 13, W - 13, H - 13, 6)
+    lip = (screen >= 0) & (screen < 1.4)
+    c.paint(lip, GUNMETAL, spec=1.3, shin=60, height=1.5 + profile_round(screen, 1.4, 0.7))
+    c.alpha[body < 0] = 1
+    c.alpha[screen < 0] = 0
+    _lamp_sprite(d, 'gang', 'tab', (45 + dx, 2, 65 + dx, 11), lens, 45.5 + dx)
+    _lamp_sprite(d, 'hostile', 'tr', (W - 11, 4, W - 4, 11), small)
+    return _finish(d, c, screen)
+
+
+def radar_ring(W=88, H=88, ring=3.0):
+    """K: a plain round radar after GTA3's: the map in a disc, a flat black ring round it, a black N badge on top."""
+    d = Design(); d.name = 'K_radar_ring'; d.title = 'K  Radar ring'
+    d.W = d.H = W = H = min(W, H)
+    r = W / 2
+    _nine(d, cap=0, rib=0, tab_w=0, inset=int(ring))
+    c = Canvas(W, H)
+    black = hexrgb('#060606')
+    outer = sd_circle(c, r, r, r - 0.5)
+    c.paint(outer < 0, black, spec=0.0)
+    by = ring / 2 + 2.0
+    badge = sd_circle(c, r, by, 5.0)
+    c.paint(badge < 0, black, spec=0.0)
+    c.paint(glyph_mask(c, GLYPHS['N'], r - 2.5, by - 2.5, 1.0) * (badge < -0.8), hexrgb('#f0f0f0'), add=0.0)
+    screen = sd_circle(c, r, r, r - ring)
+    c.alpha[(outer < 0) | (badge < 0)] = 1
+    c.alpha[(screen < 0) & (badge >= 0)] = 0
+    d.canvas = c
+    d.rgb = c.alb.copy()
+    n = d.nine['inset']
+    d.screen_sd = np.where(badge < 0, 1.0, screen); d.screen_box = (n, n, W - n, H - n); d.center = (r, r)
+    c.sw, c.sh = W - 2 * n, H - 2 * n
+    d.glass = _glass(c, d.screen_sd, r, r, 'round', sheen_k=0.0, shadow_k=0.0, edge_k=0.0)
+    d.map_style = 'colour'; d.rotates = False
+    return d
+
+
+BUILDERS3 = {'J': police_scanner2, 'K': radar_ring}

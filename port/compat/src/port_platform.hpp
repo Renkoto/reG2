@@ -97,6 +97,8 @@ int port_DefaultAltBinding(int control);
 bool port_AltKeyInGame(DWORD dik);
 // The layout's letter on the key at that DIK code's position (dinput.cpp), 0 if not a letter.
 int port_KeyLetter(int dik);
+// The same, or the key's printable ASCII character if it is not a letter (',' for DIK_M on AZERTY), 0 if none.
+int port_KeyChar(int dik);
 // The character a key's last press typed, in the system's keyboard layout with shift (Latin-1, 0 none), for the
 // chat line (Hud.cpp): the game's tables (data/keyboard) are per key without shift, so a '/' behind shift never came
 unsigned short port_TypedChar(int dik);
@@ -139,6 +141,7 @@ void port_MovieSoundClose();
 // Keyboard events for the game (dinput.cpp).
 DWORD port_DikFromScancode(SDL_Scancode sc);
 void port_PushKey(DWORD dik, bool down);
+bool port_DikHeld(DWORD dik);
 
 // Game state the gamepad needs (port/src/game_hooks.cpp).
 bool port_GameRunning();

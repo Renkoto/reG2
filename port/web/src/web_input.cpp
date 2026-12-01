@@ -6,6 +6,7 @@
 #include "sprite.hpp"
 #include "Car.hpp"
 #include "enums.hpp"
+#include "../../src/menu.hpp"
 #include "../../src/pause_menu.hpp"
 #include <SDL3/SDL.h>
 #include <dinput.h>
@@ -24,7 +25,7 @@ SDL_Joystick* sTouchPad;
 } // namespace
 
 extern "C" {
-// Bits: 1 the frontend, 2 a game, 4 the pause menu, 8 the player in a vehicle, 16 TWIN STICK on foot.
+// Bits: 1 the frontend, 2 a game, 4 the pause menu, 8 the player in a vehicle, 16 TWIN STICK on foot, 32 the MAP.
 EMSCRIPTEN_KEEPALIVE int port_WebState()
 {
     int state = port_FrontendActive() ? 1 : 0;
@@ -32,6 +33,7 @@ EMSCRIPTEN_KEEPALIVE int port_WebState()
     {
         state |= 2;
         state |= PortPauseMenu::IsOpen() ? 4 : 0;
+        state |= PortPauseMenu::IsOpen() && PortMenu::OnMap() ? 32 : 0;
         const Player* pPlayer = gGame_0x40->mLocalPlayer;
         state |= pPlayer && pPlayer->mPlayerPed && pPlayer->mPlayerPed->mCar ? 8 : 0;
         state |= port_TwinStick() == 1 ? 16 : 0;

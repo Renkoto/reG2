@@ -1,6 +1,7 @@
 // Drawing between two logic steps: every live sprite (cars, peds, objects, particles), the view camera, the HUD's
-// arrows and the players' places their names are drawn at are drawn at prev + (cur - prev) * alpha, objects on a car
-// or a ped where it is drawn, then all put back exactly, so the logic only ever sees whole steps.
+// arrows and the places they point to, and the players' places their names are drawn at are drawn at
+// prev + (cur - prev) * alpha, objects on a car or a ped where it is drawn, then all put back exactly, so the logic only
+// ever sees whole steps.
 #pragma once
 
 #include "types.hpp"

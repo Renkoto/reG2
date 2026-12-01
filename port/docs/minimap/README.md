@@ -1,7 +1,9 @@
 # A minimap for the port
 
-Status: design study, nothing in the game yet. This note records the frame designs, the map
-treatments, where every map layer comes from, and how it would be built.
+Status: in the game as DISPLAY > MINIMAP in frame J or a round radar (`port/src/minimap*.cpp`), and as the pause
+menu's MAP (`port/src/city_map.cpp`): see [In the game](#in-the-game). The rest of this note is the design
+study it came from: the frame designs, the map treatments, where every map layer comes from, and how it
+would be built.
 
 The goal is a minimap that looks like part of GTA2's own HUD rather than a modern overlay.
 
@@ -85,11 +87,8 @@ the bottom right. Palettes:
 | Info phone | SET_GANG_INFO position, also an OBJ_DATA of model 163 | code_obj 510 |
 | Mission phones | OBJ_DATA (opcodes 15 to 20) models 180 green/easy, 178 yellow/medium, 176 red/hard; THREAD_DECLARE4 (213) ties each to its mission | code_obj 510, code_obj remap 0 / 2 / 1 |
 | Church (save) | The THREAD_DECLARE5 (214) area trigger whose thread starts with DO_SAVE_GAME (438) | our pin |
-| Restart | ZONE type 16 (`Restart_16`) | our pin, white outline |
-| Arrest restart | ZONE type 20 (`Arrest_Restart_20`) | our pin, blue outline |
 | Garages | OBJ_DATA model 130 (`car_shop_130`), bays grouped; value 250 car gun, 251 oil, 252 mines, 253 plates, 254 car bomb, other values respray | our pin |
 | Train stations | ZONE type 6 (platforms) | our pin |
-| Police stations | ZONE type 10 (`Information_10`) named `police*` (Downtown only) | our pin |
 | Kill frenzies | OBJ_DATA model 286 | code_obj 286 |
 | Secret tokens | OBJ_DATA model 266 | code_obj 9 |
 | Pickups | OBJ_DATA models 200 to 239 | first frame of their code_obj |
@@ -111,9 +110,12 @@ Formats, from the decompiled loaders:
 
 **Reliable from the files:** zones, gang info, phones and their colours, the church, garages,
 frenzies, tokens, pickups, player start. Per level: 3 gangs, 3 info phones, 15 mission phones, 1
-church, 4 to 6 restarts, 4 to 6 garages, 15 or 16 frenzies, about 50 tokens. Industrial also has
-`islagang`, a gang with arrow 0 and no respect: not a real gang, left untinted. The police
-stations come from zone names, an educated guess.
+church, 4 to 6 garages, 15 or 16 frenzies, about 50 tokens. Industrial also has
+`islagang`, a gang with arrow 0 and no respect: not a real gang, left untinted.
+
+**Not drawn:** the `Restart_16` zones are where the player reappears after dying or an arrest (the nearest one at least
+10 blocks away and out of view, `Player::RespawnPlayer`): hospitals' ambulance bays in Residential and Industrial, but
+streets, a park and a plaza in Downtown. The `Arrest_Restart_20` zones (Downtown only) are never read by the game.
 
 **From runtime state in the port, not the files:**
 
@@ -147,9 +149,9 @@ stations come from zone names, an educated guess.
   when the camera turns, D's gang icon from the `.sty`).
 - **Sizes:** frames about 100x100 at 1x; the map at 2 to 3 px per block (22 to 33 blocks
   across); icons about 8 to 13 px at 1x.
-- **Assets:** the PNGs in `assets/` are original art, so they can ship; pick 1x or 2x by HUD
-  scale and filter in between. Game icons (phones, gang icons, frenzies, tokens) are read from the
-  user's `.sty` at run time and never stored.
+- **Assets:** the PNGs in `assets/` and `port/resources/minimap` are original art, so they can ship;
+  pick 1x or 2x by HUD scale and filter in between. Game icons (phones, gang icons, frenzies,
+  tokens) are read from the user's `.sty` at run time and never stored.
 - **Cost:** a fixed-image frame plus the map texture is a day or two; the animated F sweep and a
   rotating map add a little.
 
@@ -169,6 +171,67 @@ time instead of prebuilt tiles, so custom levels work without extra files, and t
 GTA2's HUD rather than GTA3's. Their code derives from re3, so it is a reference for features
 and blip rules, not code to copy.
 
+## In the game
+
+DISPLAY > MINIMAP, off by default and in both styles: it adds what the original never showed, so players turn it on.
+
+- **Place and look:** in the bottom left corner, 6 from the safe area's edges, scaled by HUD SCALE, in one of
+  two skins (MINIMAP STYLE, greyed with MINIMAP off; `kSkins` in `minimap.cpp`, a frame, its glass, the map's
+  inset, round or not, the gang icons' rail and the lamps):
+  - **SCANNER** (default): frame J, the police scanner of the 3DS port (`assets/frames/J_police_scanner`, its
+    110x110 9-slice), drawn at 100x100 HUD pixels at 1x (`tools/make_frames.py <dir> J 100x100`), the map in
+    its 74x74 hole. While the player is in a gang's territory the light bar's lens is lit in the gang's colour
+    and the small lamp top right red when the gang hates the player (respect -20 or less), else green.
+  - **RADAR**: a plain round radar after GTA3's, a flat black ring with a black N badge, 88x88 (`radar_ring`,
+    `tools/make_frames.py <dir> K 88x88`, `assets/frames/K_radar_ring`), the map a disc of 82, no glass.
+
+  Where a brief's face reaches it (4:3), it fades while the brief shows.
+- **Map:** built while each level loads (`PortMinimap::Reset` after `Game::BootGame`) from `gMap_0x370` and the
+  style's tiles, 4 texels per block: each texel the average colour of 16x16 texels of the top lid, turned and
+  flipped as its face word says. A lid more than 60% see-through above the ground is skipped (tree tops, wires),
+  and so is a lid tile past the style's 992 (1023 marks a diagonal block's three-sided lid). Roofs lighten as they
+  rise, with a cast shadow to the bottom right (`render_map.py`'s shading). Custom levels work as they are.
+- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south); 22
+  blocks across on foot to 36 as the camera rises with speed.
+- **Pins:** the design study's badges (`port/resources/minimap`, from `tools/fullmap.py`'s `badge`): the church
+  (the `THREAD_DECLARE5` trigger whose thread starts with `DO_SAVE_GAME`), the garages (`car_shop_130` objects
+  the level's script declares or the object pool holds; a garage's row of bays, one pin), the train stations
+  (platform zones within 8 blocks grouped) and the cranes (`gCranePool_D9C`, at their rotors). As on GTA3's
+  radar, a pin up to twice the map's size away already shows on its edge, fading.
+- **Found as you play** (`explored.cpp`): the city in cells of 4x4 blocks, each marked once it has been in the
+  minimap's view (shown or not). A pin, and on the MAP a phone, shows once its cell is marked (the church always); the MAP darkens
+  the cells never marked. The cells are saved at the end of the `.svg`, after the game's own parts (a `reG2`
+  tag, a version and a size), which the original's loader never reads.
+- **Phones and targets** (`Hud_Arrow` targets): off a job, the phones as badges in the pins' style (a receiver
+  on the game's phone colours: the job phones' green, yellow and red, the gangs' blue information phones;
+  `tools/fullmap.py` `badge`), where the game shows their arrow or within twice the map's size, see-through while
+  the gang's respect is too low for the job (`Hud_Arrow::CheckVisibility`'s rule). A job's targets as a pink
+  blip, apart from the red phones as on GTA3's radar, or a triangle when more than half a block above or
+  below, held at the edge and fading beyond it.
+- **Gangs:** each gang of the respect meters as its icon on the frame's rim toward its information phone
+  (`Gang::mInfoPhoneX/Y`), as the game's gang arrows lead there, off the corners and the N, and above
+  the phone once it is on the map; a gang without one toward the nearest part of its territory (`Gang_14`
+  zones), in the top left corner while the player is in it.
+- **MINIMAP ONLY** (DISPLAY, with MINIMAP, off by default): the game's arrows round the player hidden while the
+  minimap shows, phones and targets on the minimap alone. Neither in a network game.
+- **MAP (M)** in the pause menu, or at once with M (unless a control uses it; M or Esc then resumes the game); SDL
+  builds only. M, Q and E work by position, as the game's keys, and their labels show what the keyboard's layout
+  prints there (`,`, A and E on AZERTY); in pad mode the title has no key. The whole city on the left of a column
+  with the key, the buttons and the controls, opened fitted to where the level is played (its largest stretch of
+  land: a bonus level's island). The map's own colours, each gang's territory tinted and edged with the gang's
+  colour (its respect meter's pip, user sprite 70 plus its arrow colour); the districts' names once each (the
+  navigation zones of a name, at their area-weighted middle) on black, under the pins, phones, targets and player.
+  The key lists what the level has. Arrows, WASD, the left stick or the d-pad move it while held, or the mouse
+  drags it; the wheel, Q and E, - and +, the right stick or the + and − buttons zoom (20 blocks across to the
+  whole city); Space, C, the pad's X or the arrow button go back to the player. Enter or a click sets the
+  waypoint, elsewhere moves it, on it clears it; both maps show it (a badge in the pins' style, a flag on a
+  diamond in the arrow's blue, `tools/fullmap.py` `badge`) until the player reaches it, and while the game's
+  arrows show, the game's job arrow, recoloured in the waypoint's blue from the player's style, points to it from
+  beside the player. It works with MINIMAP off. On the web a tap is a click, so the buttons zoom.
+
+Behaviour (which blips, phones only off a job, the fade past the edge, the height markers) follows the
+radar mods below; none of their code or tiles is used.
+
 ## Tools
 
 `tools/` holds the generators and readers. They run with `python3 -I`, need Pillow and numpy,
@@ -183,7 +246,9 @@ tools/run_all.sh <game data dir> <game dir copy> <out dir>  # the study's sheets
 |--------|------|
 | `sty.py`, `scr.py`, `gmpzones.py` | Readers for `.sty` sprites and palettes, `.scr` commands and strings, `.gmp` zones |
 | `render_map.py` | Top-down render from lid tiles, plus height and ground type grids |
-| `mm_lib.py`, `designs.py` | Frame renderer and the eight frames |
+| `mm_lib.py`, `designs.py` | Frame renderer, the eight frames, and the minimap's skins J and K |
+| `make_frames.py` | Frames J and K with their glass, mask and lamps: J at 110x110 for a 9-slice, or both at a size |
+| `make_buttons.py` | The MAP's zoom and back-to-player buttons, keys in frame J's metal |
 | `make_all.py` | Frames, glass, masks, markers, composites, overviews |
 | `variants.py`, `placement.py` | Map treatment variants, HUD zone diagram |
 | `fullmap.py`, `minimap_pois.py` | Full maps with territories and points of interest, minimap with them |

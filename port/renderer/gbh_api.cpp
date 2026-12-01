@@ -3,6 +3,7 @@
 #include "port_exports.hpp"
 #include "cmdlog.hpp"
 #include "renderer.hpp"
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -972,10 +973,6 @@ GBH_EXPORT void GTA2_CC gbh_SetWindow(f32 left, f32 top, f32 right, f32 bottom)
     gWindow[1] = top;
     gWindow[2] = right;
     gWindow[3] = bottom;
-    if (gRenderer)
-    {
-        gRenderer->SetClipRect(left, top, right, bottom);
-    }
 }
 
 GBH_EXPORT u32 GTA2_CC gbh_ConvertColour(u8 r, u8 g, u8 b)
@@ -1301,44 +1298,74 @@ void port_DrawReticle(f32 x, f32 y, f32 size, f32 alpha)
     gRenderer->DrawTriangles(tris, 6, spTex, RS_BLEND_ALPHA | RS_FILTER_LINEAR);
 }
 
+// Triangles from x, y, u, v in pXyuv and a colour (bytes r, g, b, a) per vertex, in batches of whole triangles.
+static void DrawXyuv(RTexture* pTex, u32 state, const f32* pXyuv, const u32* pColours, s32 count)
+{
+    const s32 kBatch = 96;
+    RVertex v[kBatch];
+    for (s32 start = 0; start < count; start += kBatch)
+    {
+        const s32 n = count - start < kBatch ? count - start : kBatch;
+        memset(v, 0, sizeof(v));
+        for (s32 i = 0; i < n; i++)
+        {
+            const f32* p = &pXyuv[(start + i) * 4];
+            v[i].x = p[0];
+            v[i].y = p[1];
+            v[i].u = p[2];
+            v[i].v = p[3];
+            v[i].rhw = 1.0f;
+            v[i].rgba = pColours[start + i];
+        }
+        gRenderer->DrawTriangles(v, n, pTex, state);
+    }
+}
+
 namespace
 {
-// The port's own pictures (port/src/welcome.cpp, port/src/prompts.cpp), by slot.
+// The port's own pictures: first those of port/src/welcome.cpp and port/src/prompts.cpp (port_DrawPicture), then the
+// MINIMAP's (port_DrawMinimap, two per PortMinimap slot, one per scale). A texture is uploaded from its pixels the first
+// time and again when their version changes.
 const s32 kNumPictures = 4;
-RTexture* gPictures[kNumPictures];
+const s32 kNumMinimapTextures = 64;
+RTexture* gPictures[kNumPictures + kNumMinimapTextures];
+u32 gPictureVersions[kNumPictures + kNumMinimapTextures];
 IRenderer* gPicturesOwner;
-} // namespace
 
-// Triangles with a colour (bytes r, g, b, a) per vertex and x, y, u, v from pXyuv, of a picture uploaded from
-// pRgba (RGBA8, top row first) the first time, or with no texture for slot -1. Nearest: texels copied as they
-// are, for a picture at a whole multiple of its size on whole pixels.
-void port_DrawPicture(s32 slot, s32 width, s32 height, const u32* pRgba, const f32* pXyuv, const u32* pColours, s32 count, bool nearest)
+RTexture* Picture(s32 i, s32 width, s32 height, const u32* pRgba, u32 version)
 {
-    if (!gRenderer || slot >= kNumPictures || count > 12)
-    {
-        return;
-    }
     if (gPicturesOwner != gRenderer)
     {
         memset(gPictures, 0, sizeof(gPictures));
         gPicturesOwner = gRenderer;
     }
-    if (slot >= 0 && !gPictures[slot])
+    if (pRgba && (!gPictures[i] || gPictureVersions[i] != version))
     {
-        gPictures[slot] = gRenderer->CreateTexture();
-        gRenderer->UploadTexture(gPictures[slot], width, height, pRgba, RMIP_ALPHA);
+        if (!gPictures[i])
+        {
+            gPictures[i] = gRenderer->CreateTexture();
+        }
+        gRenderer->UploadTexture(gPictures[i], width, height, pRgba, RMIP_ALPHA);
+        gPictureVersions[i] = version;
     }
-    RVertex v[12] = {};
-    for (s32 i = 0; i < count; i++)
+    return gPictures[i];
+}
+} // namespace
+
+// Triangles with a colour (bytes r, g, b, a) per vertex and x, y, u, v from pXyuv, of a picture uploaded from
+// pRgba (RGBA8, top row first) the first time, or with no texture for slot -1; none without pixels. Nearest: texels
+// copied as they are, for a picture at a whole multiple of its size on whole pixels.
+void port_DrawPicture(s32 slot, s32 width, s32 height, const u32* pRgba, const f32* pXyuv, const u32* pColours, s32 count, bool nearest)
+{
+    if (!gRenderer || slot >= kNumPictures)
     {
-        v[i].x = pXyuv[i * 4];
-        v[i].y = pXyuv[i * 4 + 1];
-        v[i].u = pXyuv[i * 4 + 2];
-        v[i].v = pXyuv[i * 4 + 3];
-        v[i].rhw = 1.0f;
-        v[i].rgba = pColours[i];
+        return;
     }
-    gRenderer->DrawTriangles(v, count, slot >= 0 ? gPictures[slot] : NULL, RS_BLEND_ALPHA | (nearest ? RS_PIXEL_EXACT | RS_TEXELS : RS_FILTER_LINEAR));
+    RTexture* pTex = slot >= 0 ? Picture(slot, width, height, pRgba, 0) : NULL;
+    if (slot < 0 || pTex)
+    {
+        DrawXyuv(pTex, RS_BLEND_ALPHA | (nearest ? RS_PIXEL_EXACT | RS_TEXELS : RS_FILTER_LINEAR), pXyuv, pColours, count);
+    }
 }
 
 void port_FreePictures()
@@ -1349,8 +1376,38 @@ void port_FreePictures()
         {
             gRenderer->FreeTexture(gPictures[i]);
         }
+        gPictures[i] = NULL;
     }
-    memset(gPictures, 0, sizeof(gPictures));
+}
+
+// Triangles as port_DrawPicture's, of a minimap texture uploaded again when its version changes.
+void port_DrawMinimap(s32 slot, s32 width, s32 height, const u32* pRgba, u32 version, const f32* pXyuv, const u32* pColours, s32 count)
+{
+    if (!gRenderer || slot >= kNumMinimapTextures || count <= 0)
+    {
+        return;
+    }
+    RTexture* pTex = slot >= 0 ? Picture(kNumPictures + slot, width, height, pRgba, version) : NULL;
+    if (slot < 0 || pTex)
+    {
+        DrawXyuv(pTex, RS_BLEND_ALPHA | RS_FILTER_LINEAR, pXyuv, pColours, count);
+    }
+}
+
+// What the minimap draws next is clipped to that rectangle (left, top, right, bottom), or with NULL not at all.
+void port_ClipMinimap(const f32* pRect)
+{
+    if (gRenderer)
+    {
+        if (pRect)
+        {
+            gRenderer->SetClipRect(pRect[0], pRect[1], pRect[2], pRect[3]);
+        }
+        else
+        {
+            gRenderer->SetClipRect(0, 0, FLT_MAX, FLT_MAX);
+        }
+    }
 }
 
 namespace
