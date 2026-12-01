@@ -557,9 +557,9 @@ void MoveFinger(const SDL_TouchFingerEvent& t)
     }
 }
 
-// In a vehicle the stick steers from three fifths of the wheels' turn once past a quarter of its range (pad.cpp's
-// CarAnalog). A thumb on glass has no spring to feel the centre: by touch the steering starts further out, at
-// kSteerDeadZone, and grows with the square of the push from there.
+// In a vehicle the stick steers once past a quarter of its range (pad.cpp's CarAnalog), from three tenths of the
+// wheels' turn for this pad. A thumb on glass has no spring to feel the centre: by touch the steering starts further
+// out, at kSteerDeadZone, and grows with the square of the push from there.
 const f32 kSteerDeadZone = 0.35f;
 const f32 kPadSteerDeadZone = 0.26f; // just past the pad's 8192 of 32768
 

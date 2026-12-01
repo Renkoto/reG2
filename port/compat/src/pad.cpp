@@ -800,8 +800,12 @@ void port_UpdatePad()
     const float steer = CarAnalog(steerFull, x < 0 ? static_cast<Sint16>(-(x + 1)) : x, kStickDeadZone);
     sCarForward = CarAnalog(!car || key(0) || Button(SDL_GAMEPAD_BUTTON_DPAD_UP), Axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), kTriggerDeadZone);
     sCarBackward = CarAnalog(!car || key(1) || Button(SDL_GAMEPAD_BUTTON_DPAD_DOWN), Axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), kTriggerDeadZone);
-    // From three fifths of the wheels' turn: less, a car at town speeds slides sideways without turning.
-    sCarSteer = car && steer < 1.0f ? 0.6f + 0.4f * steer : 1.0f;
+    // From three fifths of the wheels' turn: less, a car at town speeds slides sideways without turning. A thumb on the
+    // touch controls has no spring to hold a stick part way: from three tenths, as the 3DS's short circle pad.
+    SDL_Gamepad* pActive = port_ActivePad();
+    const char* pName = pActive ? SDL_GetGamepadName(pActive) : NULL;
+    const float least = pName && strcmp(pName, "Touch controls") == 0 ? 0.3f : 0.6f;
+    sCarSteer = car && steer < 1.0f ? least + (1.0f - least) * steer : 1.0f;
     for (int i = 0; i < kNumBindings; i++)
     {
         if (!Presses(i))
