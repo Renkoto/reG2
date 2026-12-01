@@ -216,6 +216,9 @@ else()
     if(ANDROID)
         set_target_properties(gta2 PROPERTIES OUTPUT_NAME main)
         target_link_libraries(gta2 PRIVATE android log)
+        # The Khronos header the renderer declares its OpenGL entry points with; the NDK has the ES ones only.
+        target_include_directories(gta2 PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
+        target_include_directories(gta2gl PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
         # The app's import screen: setup/'s copy of the player's GTA2, without the game (android/jni/import_jni.cpp).
         add_library(reg2import SHARED ${CMAKE_CURRENT_LIST_DIR}/android/jni/import_jni.cpp)
         target_include_directories(reg2import PRIVATE ${CMAKE_CURRENT_LIST_DIR}/setup)
