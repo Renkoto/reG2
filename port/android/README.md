@@ -2,7 +2,7 @@
 
 An arm64 APK of the game. SDL's Android activity (`org.libsdl.app.SDLActivity`, from the SDL source that `deps.sh`
 builds) runs the game, built from `port/CMakeLists.txt` as `libmain.so`, with the port's OpenGL ES renderer, sound,
-setup and network code. Single process per game run; no game data is included.
+setup and network code. No game data is included.
 
 | Path | What it is |
 |---|---|
@@ -50,8 +50,13 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 - **Display**: full screen in landscape, at the display's resolution and fastest refresh rate, under the camera
   cutout; the HUD keeps to a 16:9 area on wider screens. No 3D sound (no OpenAL Soft in the APK).
 
-## Testing on a phone
+## Testing
 
 ```bash
-adb logcat -s SDL reG2 DEBUG AndroidRuntime     # SDL_Log lines, crashes
+adb logcat -s SDL SDL/APP DEBUG AndroidRuntime    # the game's log lines, crashes
 ```
+
+An x86_64 emulator runs `-Preg2.abi=x86_64` builds (`deps.sh ... x86_64` first). Start it with
+`-gpu swangle_indirect`: the emulator's default SwiftShader GLES translator rejects the renderer's lights uniform block
+(it counts it against the fragment uniforms); ANGLE, browsers and phones' drivers accept it. Game data can be pushed
+straight into the game folder with `adb push`, or as a .zip into `/sdcard/Download` for the import screen.
