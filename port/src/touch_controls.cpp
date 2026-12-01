@@ -604,8 +604,85 @@ const s32 kRowHeight = 10;
 const s32 kAtlasChars = 9;
 // The pause icon below the lines: the web page's (port/web/site/style.css), two bars 4 by 14 in 24, and a pixel of outline.
 const s32 kGlyphBox = 26;
+// Then the arrows, filled triangles pointing left, right, up and down, smoothed and outlined.
+const s32 kArrowBox = 64;
 std::vector<u32> sText;
 s32 sTextW, sTextH, sGlyphTop;
+
+// The arrow drawn for a label, -1 for text.
+s32 ArrowOf(Label label)
+{
+    switch (label)
+    {
+        case kPrevLabel:
+        case kLeftLabel:
+            return 0;
+        case kNextLabel:
+        case kRightLabel:
+            return 1;
+        case kUpLabel:
+            return 2;
+        case kDownLabel:
+            return 3;
+        default:
+            return -1;
+    }
+}
+
+bool InArrow(s32 arrow, f32 x, f32 y)
+{
+    // Turned to point right: the tip at +17, the base 44 high at -17.
+    const f32 along = arrow == 0 ? -x : arrow == 1 ? x : arrow == 2 ? -y : y;
+    const f32 across = arrow < 2 ? y : x;
+    return along >= -17.0f && fabsf(across) <= 22.0f * (17.0f - along) / 34.0f;
+}
+
+void MakeArrows()
+{
+    const s32 top = sGlyphTop + kGlyphBox;
+    std::vector<f32> cover(kArrowBox * kArrowBox);
+    for (s32 arrow = 0; arrow < 4; arrow++)
+    {
+        for (s32 y = 0; y < kArrowBox; y++)
+        {
+            for (s32 x = 0; x < kArrowBox; x++)
+            {
+                s32 in = 0;
+                for (s32 sy = 0; sy < 4; sy++)
+                {
+                    for (s32 sx = 0; sx < 4; sx++)
+                    {
+                        in += InArrow(arrow, x + (sx + 0.5f) / 4 - kArrowBox / 2.0f, y + (sy + 0.5f) / 4 - kArrowBox / 2.0f);
+                    }
+                }
+                cover[y * kArrowBox + x] = in / 16.0f;
+            }
+        }
+        for (s32 y = 0; y < kArrowBox; y++)
+        {
+            for (s32 x = 0; x < kArrowBox; x++)
+            {
+                // The outline: the cover two pixels around, as the labels' dark edge.
+                f32 outline = 0.0f;
+                for (s32 dy = -2; dy <= 2; dy++)
+                {
+                    for (s32 dx = -2; dx <= 2; dx++)
+                    {
+                        const s32 nx = x + dx, ny = y + dy;
+                        if (dx * dx + dy * dy <= 4 && nx >= 0 && ny >= 0 && nx < kArrowBox && ny < kArrowBox)
+                        {
+                            outline = SDL_max(outline, cover[ny * kArrowBox + nx]);
+                        }
+                    }
+                }
+                const f32 c = cover[y * kArrowBox + x];
+                const u32 grey = outline > 0.0f ? static_cast<u32>((c * 255.0f + (outline - c) * 24.0f) / outline + 0.5f) : 0;
+                sText[static_cast<size_t>(top + y) * sTextW + arrow * kArrowBox + x] =
+                    grey | (grey << 8) | (grey << 16) | (static_cast<u32>(outline * 255.0f + 0.5f) << 24);
+            }
+        }
+    }
+}
 s32 sRow[5][kNumLabels]; // each label's first row
 s32 sLines[5][kNumLabels];
 s32 sChars[5][kNumLabels][2];
@@ -631,9 +708,9 @@ void MakeText()
             }
         }
     }
-    sTextW = kAtlasChars * 8 + 2;
+    sTextW = SDL_max(kAtlasChars * 8 + 2, 4 * kArrowBox);
     sGlyphTop = static_cast<s32>(lines.size()) * kRowHeight;
-    sTextH = sGlyphTop + kGlyphBox;
+    sTextH = sGlyphTop + kGlyphBox + kArrowBox;
     SDL_Surface* pSurface = SDL_CreateSurface(sTextW, sTextH, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* pRenderer = pSurface ? SDL_CreateSoftwareRenderer(pSurface) : NULL;
     if (!pRenderer)
@@ -677,6 +754,7 @@ void MakeText()
     }
     SDL_DestroyRenderer(pRenderer);
     SDL_DestroySurface(pSurface);
+    MakeArrows();
 }
 
 // A white disc, faint inside and solid at its rim.
@@ -732,7 +810,17 @@ void Text(Label label, f32 x, f32 y, f32 room, f32 alpha)
         const f32 size = kGlyphBox * scale;
         const f32 left = floorf(x - size / 2 + 0.5f), top = floorf(y - size / 2 + 0.5f);
         Quad(kTextSlot, sTextW, sTextH, sText.data(), left, top, left + size, top + size, 0, static_cast<f32>(sGlyphTop) / sTextH,
-             static_cast<f32>(kGlyphBox) / sTextW, 1.0f, Rgba(0xFFFFFF, alpha), scale >= 2.0f);
+             static_cast<f32>(kGlyphBox) / sTextW, static_cast<f32>(sGlyphTop + kGlyphBox) / sTextH, Rgba(0xFFFFFF, alpha),
+             scale >= 2.0f);
+        return;
+    }
+    const s32 arrow = ArrowOf(label);
+    if (arrow >= 0)
+    {
+        const f32 size = room * 0.8f, half = size / 2;
+        Quad(kTextSlot, sTextW, sTextH, sText.data(), x - half, y - half, x + half, y + half,
+             static_cast<f32>(arrow * kArrowBox) / sTextW, static_cast<f32>(sGlyphTop + kGlyphBox) / sTextH,
+             static_cast<f32>((arrow + 1) * kArrowBox) / sTextW, 1.0f, Rgba(0xFFFFFF, alpha), false);
         return;
     }
     const char* pCode = gText_0x14 ? strchr(kLanguageCodes, gText_0x14->mLangCode) : NULL;
