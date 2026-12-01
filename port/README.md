@@ -478,6 +478,7 @@ the AppImage in a clean Debian, Ubuntu or Arch Linux container with the librarie
 | `GTA2_AO_DEBUG=1` | AMBIENT OCCLUSION alone, in grey, on the surfaces it applies to |
 | `GTA2_HAZE_DEBUG=1` | FIRE EFFECTS' heat haze: its heat shown as a colour ramp |
 | `GTA2GL_CAPTURE=<dir>,<frame>,<a>-<b>,...` | write those frames as BMP (the first frame drawn at each); `GTA2GL_CAPTURE_FLIPS=1` counts presented frames instead |
+| `GTA2GL_MSAA_BLIT=1` | anti-aliasing resolved by a blit even where the GPU can resolve it in its tile memory (`EXT_multisampled_render_to_texture`), to compare |
 | `GTA2_LOOP_STATS=1` | logic steps and frames per second on stderr, every 5 seconds |
 | `GTA2_LOOP_TRACE=<file>` | the player's and the camera's position after each step (`S`) and as drawn (`D`), in a network game the other players' too (`p<slot>`); then the player's place its markers are drawn at against its sprite (`pedcam`), each exploding score's size (`score`) and how far objects on cars are drawn off their car (`attached`, blocks), and each burning car's flames (`flames <car sprite> <flame sprite>@<x>,<y>`); last the time (`ns`) and the game's tick (`tick`) |
 | `GTA2_TEST_SCORE=<step>,...` | an exploding score over the player at those steps (for the trace) |

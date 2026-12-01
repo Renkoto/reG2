@@ -566,6 +566,10 @@ VID_EXPORT s32 GTA2_CC Vid_SetMode(SVideo* pVideo, HWND hWnd, s32 modeId)
         {
             SDL_Log("OpenGL: %d dynamic lights at most, the driver's limit", renderer.MaxLights());
         }
+        if (renderer.MsaaInTileMemory())
+        {
+            SDL_Log("OpenGL: anti-aliasing resolved in tile memory (EXT_multisampled_render_to_texture)");
+        }
     }
     pSys->SetMode(modeId, w, h);
     SDL_Log("Vid_SetMode %d: done", modeId);

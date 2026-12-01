@@ -694,6 +694,12 @@ bool GLRenderer::Init(GLFuncs::Loader loader, const char** ppError)
     for (GLint i = 0; i < numExtensions; i++)
     {
         const char* pName = reinterpret_cast<const char*>(gl.glGetStringi(GL_EXTENSIONS, i));
+        // GTA2GL_MSAA_BLIT=1: the resolve by blit even so, to compare.
+        if (pName && !strcmp(pName, "GL_EXT_multisampled_render_to_texture") && !getenv("GTA2GL_MSAA_BLIT"))
+        {
+            mFramebufferTexture2DMultisample =
+                reinterpret_cast<PFNFRAMEBUFFERTEXTURE2DMULTISAMPLE>(loader("glFramebufferTexture2DMultisampleEXT"));
+        }
         if (pName && (!strcmp(pName, "GL_EXT_texture_filter_anisotropic") || !strcmp(pName, "GL_ARB_texture_filter_anisotropic")))
         {
             GLint maxAnisotropy = 1;
@@ -940,6 +946,32 @@ void GLRenderer::CreateMultisampleTarget(GLenum colourFormat)
     gl.glDeleteRenderbuffers(3, mMsColour);
     gl.glGenRenderbuffers(3, mMsColour);
     mTargetsSamples = 0;
+    mImplicitResolve = false;
+    // A tiler's GPU keeps the samples in its tile memory and writes the single sample textures once
+    // (EXT_multisampled_render_to_texture): no multisample buffers in memory, no resolve blit.
+    for (s32 samples = mOptions.mMsaa < mMaxSamples ? mOptions.mMsaa : mMaxSamples; mFramebufferTexture2DMultisample && samples > 1;
+         samples /= 2)
+    {
+        for (int i = 0; i < 16 && gl.glGetError() != GL_NO_ERROR; i++)
+        {
+        }
+        const GLuint textures[3] = {mFboTex, mTargetsBloom ? mBloomSrcTex : 0u, mTargetsShadows ? mShadowTex : 0u};
+        for (s32 i = 0; i < 3; i++)
+        {
+            mFramebufferTexture2DMultisample(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, textures[i], 0, samples);
+        }
+        SetDrawBuffers();
+        if (gl.glGetError() == GL_NO_ERROR && gl.glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+        {
+            mTargetsSamples = samples;
+            mImplicitResolve = true;
+            return;
+        }
+        for (s32 i = 0; i < 3; i++)
+        {
+            gl.glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + i, GL_TEXTURE_2D, 0, 0);
+        }
+    }
     // The resolve blit needs the same formats as the single sample target's.
     for (s32 samples = mOptions.mMsaa < mMaxSamples ? mOptions.mMsaa : mMaxSamples; samples > 1; samples /= 2)
     {
@@ -969,7 +1001,7 @@ void GLRenderer::CreateMultisampleTarget(GLenum colourFormat)
 
 void GLRenderer::ResolveMultisample()
 {
-    if (!mTargetsSamples)
+    if (!mTargetsSamples || mImplicitResolve)
     {
         return;
     }

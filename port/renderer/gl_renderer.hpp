@@ -82,6 +82,8 @@ class GLRenderer : public IRenderer
     // rendering then, and why.
     s32 MaxLights() const { return mMaxLights; }
     const char* LightsError() const { return mLightsError; }
+    // MSAA resolved in the GPU's tile memory (EXT_multisampled_render_to_texture), not by a blit.
+    bool MsaaInTileMemory() const { return mFramebufferTexture2DMultisample != NULL; }
 
     // IRenderer
     RTexture* CreateTexture();
@@ -150,6 +152,11 @@ class GLRenderer : public IRenderer
     GLuint mMsColour[3];
     GLuint mBlitFbo[2]; // read and draw, for BlitColour
     s32 mTargetsSamples; // 0 without MSAA
+    // The scene textures themselves attached multisampled (EXT_multisampled_render_to_texture), resolved by the GPU
+    // as they are read: mMsColour unused.
+    bool mImplicitResolve = false;
+    typedef void (APIENTRY* PFNFRAMEBUFFERTEXTURE2DMULTISAMPLE)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei);
+    PFNFRAMEBUFFERTEXTURE2DMULTISAMPLE mFramebufferTexture2DMultisample = NULL;
     s32 mMaxSamples;
 
     // Scene programs: 0 faithful, 1 enhanced (bloom output, per pixel lighting).
