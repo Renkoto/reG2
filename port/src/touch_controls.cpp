@@ -4,6 +4,8 @@
 #include "Ped.hpp"
 #include "Player.hpp"
 #include "TextTable.hpp"
+#include "menu.hpp"
+#include "minimap.hpp"
 #include "pause_menu.hpp"
 #include "settings.hpp"
 #include <SDL3/SDL.h>
@@ -61,8 +63,9 @@ enum Mode
     kTwin,
     kCar,
     kMenu,
+    kMap, // the pause menu's MAP: dragged, pinched and tapped like a phone's map
 };
-const u32 kOnClassic = 1u << kClassic, kOnTwin = 1u << kTwin, kOnCar = 1u << kCar, kOnMenu = 1u << kMenu;
+const u32 kOnClassic = 1u << kClassic, kOnTwin = 1u << kTwin, kOnCar = 1u << kCar, kOnMenu = 1u << kMenu, kOnMap = 1u << kMap;
 const u32 kInGame = kOnClassic | kOnTwin | kOnCar;
 
 enum Label
@@ -84,6 +87,7 @@ enum Label
     kDownLabel,
     kLeftLabel,
     kRightLabel,
+    kCloseLabel,
     kNumLabels,
 };
 
@@ -91,15 +95,15 @@ enum Label
 const char kLanguageCodes[] = "efgis";
 const char* const kLabels[5][kNumLabels] = {
     {"ATTACK", "JUMP", "ENTER", "GAS", "BRAKE", "FIRE", "HORN", "EXIT", "OK", "BACK", "<", ">", "II", "^",
-     "v", "<", ">"},
+     "v", "<", ">", "X"},
     {"FRAPPER", "SAUTER", "MONTER", "GAZ", "FREIN", "TIRER", "KLAXON", "SORTIR", "OK", "RETOUR", "<", ">",
-     "II", "^", "v", "<", ">"},
+     "II", "^", "v", "<", ">", "X"},
     {"ANGRIFF", "SPRINGEN", "EIN-\nSTEIGEN", "GAS", "BREMSE", "FEUER", "HUPE", "AUS-\nSTEIGEN", "OK",
-     "ZURUECK", "<", ">", "II", "^", "v", "<", ">"},
+     "ZURUECK", "<", ">", "II", "^", "v", "<", ">", "X"},
     {"ATTACCA", "SALTA", "SALI", "GAS", "FRENO", "SPARA", "CLACSON", "SCENDI", "OK", "INDIETRO", "<", ">",
-     "II", "^", "v", "<", ">"},
+     "II", "^", "v", "<", ">", "X"},
     {"ATACAR", "SALTAR", "SUBIR", "GAS", "FRENO", "DISPARAR", "CLAXON", "BAJAR", "OK", "ATRAS", "<", ">",
-     "II", "^", "v", "<", ">"},
+     "II", "^", "v", "<", ">", "X"},
 };
 
 // Places from the safe area's right and bottom edges (top, a share of its height, for the pause button), size: in
@@ -140,6 +144,7 @@ const Button kButtons[] = {
     {kPauseLabel, kStart, -1, kInGame, 16, -1, kPauseTop, 56},
     {kOkLabel, kA, -1, kOnMenu, 18, 22, 0, 84},
     {kBackLabel, kB, -1, kOnMenu, 28, 128, 0, 64},
+    {kCloseLabel, kB, -1, kOnMap, 16, 0, 0, 56},
 };
 const s32 kNumButtons = sizeof(kButtons) / sizeof(kButtons[0]);
 
@@ -151,6 +156,7 @@ enum FingerKind
     kAimStick,
     kDpadFinger,
     kMouseFinger,
+    kMapFinger,
     kBlocked, // in a game on no control: kept from the game's mouse
 };
 
@@ -159,6 +165,8 @@ struct Finger
     SDL_FingerID mId;
     FingerKind mKind;
     s32 mButton;
+    f32 mX, mY; // a map finger's place in frame pixels, and in the window from 0 to 1
+    f32 mNx, mNy;
 };
 const s32 kMaxFingers = 10;
 Finger sFingers[kMaxFingers];
@@ -249,6 +257,14 @@ void ButtonPlace(const Button& b, f32* pX, f32* pY, f32* pR)
     *pR = b.mSize * l.mUnit / 2;
     *pX = l.mRight - b.mRight * l.mUnit - *pR;
     *pY = b.mBottom < 0 ? l.mTop + (l.mBottom - l.mTop) * b.mTop * PortSettings::HudScale() + *pR : l.mBottom - b.mBottom * l.mUnit - *pR;
+    if (b.mLabel == kCloseLabel)
+    {
+        // In the MAP's top right corner, clear of the key's column beside it.
+        f32 map[4];
+        PortMinimap::CityMapRect(map);
+        *pX = SDL_min(map[2], l.mRight) - b.mRight * l.mUnit - *pR;
+        *pY = SDL_max(map[1], l.mTop) + b.mRight * l.mUnit + *pR;
+    }
 }
 
 void DpadPlace(f32* pX, f32* pY, f32* pR)
@@ -271,6 +287,10 @@ void StickHome(s32 stick, f32* pX, f32* pY)
 
 Mode CurrentMode()
 {
+    if (port_GameRunning() && PortPauseMenu::IsOpen() && PortMenu::OnMap())
+    {
+        return kMap;
+    }
     if (!port_GameRunning() || PortPauseMenu::IsOpen())
     {
         return kMenu;
@@ -425,6 +445,70 @@ void ReleaseAll()
     sTapAFrame = 0;
 }
 
+// The MAP's fingers: one drags it, two pinch it (and drag it by their middle); a finger lifted without moving taps it, as
+// a click: a button, or the waypoint.
+f32 sMapTravel;
+bool sMapPinched;
+
+s32 MapFingers(Finger** ppFingers)
+{
+    s32 n = 0;
+    for (Finger& f : sFingers)
+    {
+        if (f.mKind == kMapFinger && n < 2)
+        {
+            ppFingers[n++] = &f;
+        }
+    }
+    return n;
+}
+
+void MapDown(Finger& f, const SDL_TouchFingerEvent& t, f32 x, f32 y)
+{
+    Finger* pMap[2];
+    const bool first = MapFingers(pMap) == 0;
+    sMapPinched = !first;
+    sMapTravel = first ? 0 : sMapTravel;
+    f.mKind = kMapFinger;
+    f.mX = x, f.mY = y, f.mNx = t.x, f.mNy = t.y;
+}
+
+void MapMove(Finger& f, const SDL_TouchFingerEvent& t, f32 x, f32 y)
+{
+    Finger* pMap[2];
+    const s32 n = MapFingers(pMap);
+    f.mNx = t.x, f.mNy = t.y;
+    if (n == 2 && (pMap[0] == &f || pMap[1] == &f))
+    {
+        const f32 midX = (pMap[0]->mX + pMap[1]->mX) / 2, midY = (pMap[0]->mY + pMap[1]->mY) / 2;
+        const f32 apart = hypotf(pMap[0]->mX - pMap[1]->mX, pMap[0]->mY - pMap[1]->mY);
+        f.mX = x, f.mY = y;
+        const f32 newMidX = (pMap[0]->mX + pMap[1]->mX) / 2, newMidY = (pMap[0]->mY + pMap[1]->mY) / 2;
+        const f32 newApart = hypotf(pMap[0]->mX - pMap[1]->mX, pMap[0]->mY - pMap[1]->mY);
+        PortMinimap::PanCityMap(newMidX - midX, newMidY - midY);
+        if (apart > 1 && newApart > 1)
+        {
+            PortMinimap::PinchCityMap(newApart / apart, newMidX, newMidY);
+        }
+        return;
+    }
+    PortMinimap::PanCityMap(x - f.mX, y - f.mY);
+    sMapTravel += fabsf(x - f.mX) + fabsf(y - f.mY);
+    f.mX = x, f.mY = y;
+}
+
+void MapUp(Finger& f)
+{
+    f.mKind = kNone;
+    Finger* pMap[2];
+    if (MapFingers(pMap) == 0 && !sMapPinched && sMapTravel < 8 * sLayout.mUnit)
+    {
+        Mouse(SDL_EVENT_MOUSE_MOTION, f.mNx, f.mNy);
+        Mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, f.mNx, f.mNy);
+        Mouse(SDL_EVENT_MOUSE_BUTTON_UP, f.mNx, f.mNy);
+    }
+}
+
 void EndFinger(Finger& f)
 {
     switch (f.mKind)
@@ -441,6 +525,9 @@ void EndFinger(Finger& f)
             break;
         case kMouseFinger:
             Mouse(SDL_EVENT_MOUSE_BUTTON_UP, 0, 0);
+            break;
+        case kMapFinger:
+            MapUp(f);
             break;
         default:
             break;
@@ -494,6 +581,19 @@ void StartFinger(const SDL_TouchFingerEvent& t)
                 }
                 return;
             }
+        }
+        if (sMode == kMap)
+        {
+            MapDown(f, t, x, y);
+            return;
+        }
+        f32 minimap[4];
+        if (sMode != kMenu && PortMinimap::MinimapRect(minimap) && x >= minimap[0] && x < minimap[2] && y >= minimap[1] &&
+            y < minimap[3])
+        {
+            f.mKind = kBlocked;
+            PortPauseMenu::HandleKey(PortPauseMenu::kOpenMapAction, gGame_0x40->mLocalPlayer);
+            return;
         }
         if (sMode == kMenu)
         {
@@ -558,6 +658,9 @@ void MoveFinger(const SDL_TouchFingerEvent& t)
         case kMouseFinger:
             Mouse(SDL_EVENT_MOUSE_MOTION, t.x, t.y);
             break;
+        case kMapFinger:
+            MapMove(*pF, t, x, y);
+            break;
         default:
             break;
     }
@@ -615,8 +718,8 @@ const s32 kRowHeight = 10;
 const s32 kAtlasChars = 9;
 // The pause icon below the lines: the web page's (port/web/site/style.css), two bars 4 by 14 in 24, and a pixel of outline.
 const s32 kGlyphBox = 26;
-// Then the arrows, filled triangles pointing left, right, up and down, smoothed and outlined; then the steering bar,
-// as the circle a capsule of kBarHalfW by kBarHalfH.
+// Then the arrows, filled triangles pointing left, right, up and down, and a cross, smoothed and outlined; then the
+// steering bar, as the circle a capsule of kBarHalfW by kBarHalfH.
 const s32 kArrowBox = 64;
 const s32 kBarH = 80, kBarW = static_cast<s32>(kBarH * kBarHalfW / kBarHalfH);
 std::vector<u32> sText;
@@ -637,6 +740,8 @@ s32 ArrowOf(Label label)
             return 2;
         case kDownLabel:
             return 3;
+        case kCloseLabel:
+            return 4;
         default:
             return -1;
     }
@@ -644,6 +749,12 @@ s32 ArrowOf(Label label)
 
 bool InArrow(s32 arrow, f32 x, f32 y)
 {
+    if (arrow == 4)
+    {
+        // A cross: two strokes 36 long and 9 thick.
+        const f32 u = (x + y) * 0.7071f, v = (x - y) * 0.7071f;
+        return (fabsf(u) <= 18.0f && fabsf(v) <= 4.5f) || (fabsf(v) <= 18.0f && fabsf(u) <= 4.5f);
+    }
     // Turned to point right: the tip at +17, the base 44 high at -17.
     const f32 along = arrow == 0 ? -x : arrow == 1 ? x : arrow == 2 ? -y : y;
     const f32 across = arrow < 2 ? y : x;
@@ -671,7 +782,7 @@ void MakeArrows()
 {
     const s32 top = sGlyphTop + kGlyphBox;
     std::vector<f32> cover(kArrowBox * kArrowBox);
-    for (s32 arrow = 0; arrow < 4; arrow++)
+    for (s32 arrow = 0; arrow < 5; arrow++)
     {
         for (s32 y = 0; y < kArrowBox; y++)
         {
@@ -738,7 +849,7 @@ void MakeText()
             }
         }
     }
-    sTextW = SDL_max(SDL_max(kAtlasChars * 8 + 2, 4 * kArrowBox), kBarW);
+    sTextW = SDL_max(SDL_max(kAtlasChars * 8 + 2, 5 * kArrowBox), kBarW);
     sGlyphTop = static_cast<s32>(lines.size()) * kRowHeight;
     sTextH = sGlyphTop + kGlyphBox + kArrowBox + kBarH;
     SDL_Surface* pSurface = SDL_CreateSurface(sTextW, sTextH, SDL_PIXELFORMAT_RGBA32);
@@ -969,7 +1080,7 @@ void Update()
     {
         // A layout's held controls do not carry over to the next one, but the left stick's thumb does between on foot
         // and a vehicle.
-        const bool keepMove = visible == sVisible && mode != kMenu && sMode != kMenu;
+        const bool keepMove = visible == sVisible && (kInGame & (1u << mode)) && (kInGame & (1u << sMode));
         for (Finger& f : sFingers)
         {
             if (f.mKind != kNone && f.mKind != kMouseFinger && !(keepMove && f.mKind == kMoveStick))
@@ -1083,6 +1194,10 @@ void Draw()
         const bool held = sButtons[i].mFingers > 0;
         Circle(x, y, r, Rgba(held ? kHeld : kWhite, opacity * (held ? 1.0f : 0.8f)));
         Text(b.mLabel, x, y, r * 1.6f, SDL_min(1.0f, opacity + 0.3f));
+    }
+    if (sMode == kMap)
+    {
+        return;
     }
     if (sMode == kMenu)
     {

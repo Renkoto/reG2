@@ -500,10 +500,23 @@ bool HidesArrows()
     return sHidesArrows;
 }
 
+namespace
+{
+f32 sMinimapRect[4];
+bool sMinimapDrawn;
+} // namespace
+
+bool MinimapRect(f32* pRect)
+{
+    memcpy(pRect, sMinimapRect, sizeof(sMinimapRect));
+    return sMinimapDrawn;
+}
+
 void Draw()
 {
 #if defined(GTA2_PORT_SDL)
     sHidesArrows = false;
+    sMinimapDrawn = false;
     // None in a network game: it would show the players the game's arrows hide, and more streets than CAMERA ZOOM.
     if (IsNetworkGame())
     {
@@ -531,6 +544,9 @@ void Draw()
     v.mRound = skin.mRound;
     const f32 frameLeft = ToF(UI_X(Fix16(0))) + kMargin * v.mUi;
     const f32 frameTop = top ? ToF(UI_Y(Fix16(0))) + 92 * hud + kMargin * v.mUi : ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
+    sMinimapRect[0] = frameLeft, sMinimapRect[1] = frameTop;
+    sMinimapRect[2] = frameLeft + skin.mW * v.mUi, sMinimapRect[3] = frameTop + skin.mH * v.mUi;
+    sMinimapDrawn = true;
     v.mHole[0] = frameLeft + skin.mInset * v.mUi;
     v.mHole[1] = frameTop + skin.mInset * v.mUi;
     v.mHole[2] = frameLeft + (skin.mW - skin.mInset) * v.mUi;

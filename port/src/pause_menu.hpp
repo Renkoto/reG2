@@ -16,6 +16,8 @@ void Release();
 
 // A key pressed in game (DIK code); true when the menu took it.
 bool HandleKey(s32 action, Player* pPlayer);
+// HandleKey's action that opens the MAP at once whatever M does (the touch controls, by the minimap).
+const s32 kOpenMapAction = -1;
 
 // A network game's menu (port/net/session/client.cpp), over the game going on: the client's keys, with the character
 // each typed (Y and N answer LEAVE GAME's question), and what was chosen in it, once (net::engine::MenuChoice).
