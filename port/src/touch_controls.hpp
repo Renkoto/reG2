@@ -16,4 +16,6 @@ bool Event(const SDL_Event& e);
 void Update();
 // Over the frame, as its scene ends.
 void Draw();
+// The controls are on the screen.
+bool Shown();
 } // namespace PortTouch

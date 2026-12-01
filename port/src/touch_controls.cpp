@@ -982,6 +982,11 @@ void Update()
     }
 }
 
+bool Shown()
+{
+    return sVisible;
+}
+
 void Draw()
 {
     if (!sVisible)

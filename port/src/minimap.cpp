@@ -18,6 +18,9 @@
 #include "settings.hpp"
 #include "sprite.hpp"
 #include "winmain.hpp"
+#if defined(__ANDROID__)
+#include "touch_controls.hpp"
+#endif
 #include <math.h>
 #include <string.h>
 #endif
@@ -514,9 +517,14 @@ void Draw()
     const Skin& skin = kSkins[PortSettings::MinimapSkin()];
     View v = IconView(ToF(gViewCamera->mUiScale));
     v.mRound = skin.mRound;
-    // At the screen's bottom left, kept at its distance from that corner of the safe area.
+    // At the screen's bottom left, kept at its distance from that corner of the safe area. The touch controls' stick has
+    // that corner: then under the respect bars (three rows 27 apart from 11, Hud.cpp).
+    bool top = false;
+#if defined(__ANDROID__)
+    top = PortTouch::Shown();
+#endif
     const f32 frameLeft = ToF(UI_X(Fix16(0))) + kMargin * v.mUi;
-    const f32 frameTop = ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
+    const f32 frameTop = top ? ToF(UI_Y(Fix16(92))) + kMargin * v.mUi : ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
     v.mHole[0] = frameLeft + skin.mInset * v.mUi;
     v.mHole[1] = frameTop + skin.mInset * v.mUi;
     v.mHole[2] = frameLeft + (skin.mW - skin.mInset) * v.mUi;
@@ -533,7 +541,7 @@ void Draw()
         PortUiCentred centred;
         briefLeft = ToF(UI_X(Fix16(8)));
     }
-    v.mAlpha = gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
+    v.mAlpha = !top && gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
 
     port_ClipMinimap(v.mHole);
     DrawMap(v, false);
