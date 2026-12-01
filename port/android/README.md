@@ -15,8 +15,8 @@ setup and network code. Single process per game run; no game data is included.
 
 ## Build
 
-Needs JDK 17 or later, the Android SDK (platform 35, build-tools) with the NDK version `app/build.gradle.kts` names,
-cmake 3.22 or later and ninja.
+Needs JDK 17 or later, the Android SDK (platform 36, build-tools) with the NDK version `app/build.gradle.kts` names,
+the SDK's cmake 3.31.6 and ninja.
 
 ```bash
 export ANDROID_HOME=<sdk> ANDROID_NDK_HOME=<sdk>/ndk/<version>

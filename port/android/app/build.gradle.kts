@@ -15,7 +15,8 @@ fun setting(name: String, env: String): String? =
 val deps = setting("reg2.deps", "REG2_ANDROID_DEPS")
     ?: throw GradleException("Build the libraries with port/android/deps.sh, then pass their prefix as -Preg2.deps=<prefix>")
 val reg2Version = setting("reg2.version", "REG2_VERSION") ?: "0.1.0-dev"
-val abi = "arm64-v8a"
+// arm64-v8a; x86_64 (-Preg2.abi=x86_64, with deps.sh's libraries for it) for an emulator.
+val abi = setting("reg2.abi", "REG2_ANDROID_ABI") ?: "arm64-v8a"
 
 // The reG2 logo as the launcher icon, and libSDL3.so beside the app's own libraries.
 val generatedRes = layout.buildDirectory.dir("generated/reg2/res")
@@ -32,13 +33,13 @@ val copySdl by tasks.registering(Copy::class) {
 
 android {
     namespace = "org.reg2"
-    compileSdk = 35
-    ndkVersion = "28.2.13676358"
+    compileSdk = 36
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "io.github.reG2_project.reG2"
         minSdk = (property("reg2.minSdk") as String).toInt()
-        targetSdk = 35
+        targetSdk = 36
         versionName = reg2Version
         // x.y.z as xxyyzz, a release's number above the previous one's.
         val parts = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)").find(reg2Version)?.destructured?.toList()?.map { it.toInt() } ?: listOf(0, 1, 0)
@@ -62,6 +63,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("../../CMakeLists.txt")
+            version = "3.31.6"
         }
     }
 
