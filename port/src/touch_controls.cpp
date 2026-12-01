@@ -1,4 +1,5 @@
 #include "touch_controls.hpp"
+#include "Frontend.hpp"
 #include "Game.hpp"
 #include "Ped.hpp"
 #include "Player.hpp"
@@ -11,7 +12,6 @@
 #include <vector>
 
 bool port_GameRunning();
-bool port_FrontendActive();
 int port_TwinStick();
 SDL_Window* port_MainSDLWindow();
 void port_FrameSize(int* pW, int* pH);
@@ -505,8 +505,8 @@ void StartFinger(const SDL_TouchFingerEvent& t)
         f.mKind = kMouseFinger;
         Mouse(SDL_EVENT_MOUSE_MOTION, t.x, t.y);
         Mouse(SDL_EVENT_MOUSE_BUTTON_DOWN, t.x, t.y);
-        // A movie has neither the frontend nor a game: a tap skips it, as A does.
-        if (!port_FrontendActive() && !port_GameRunning())
+        // A tap skips the intro as A does: a click does not.
+        if (!port_GameRunning() && gFrontend && gFrontend->mCurrentPageIdx == MENUPAGE_PLAY_INTRO)
         {
             sTapAUntil = SDL_GetTicks() + kMinPressMs * 2;
         }

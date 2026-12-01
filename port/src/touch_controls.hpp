@@ -3,7 +3,7 @@
 // - on foot, a floating stick on the left half walks; on the right, ATTACK, JUMP, ENTER and the weapons; with
 //   TWIN STICK, the right half is a second floating stick that aims and fires while pushed far enough;
 // - in a vehicle, the left stick steers; GAS and BRAKE (RT, LT), HAND BRAKE, FIRE, HORN and EXIT on the right;
-// - in the menus, taps reach the game as the mouse; a d-pad, OK (A) and BACK (B).
+// - in the menus, taps reach the game as the mouse; a d-pad, OK (A) and BACK (B); a tap skips the intro.
 #pragma once
 
 union SDL_Event;

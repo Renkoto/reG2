@@ -75,6 +75,16 @@ void Translate(const SDL_Event& e)
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             Post(h, WM_CLOSE, 0, 0);
             break;
+#if defined(__ANDROID__)
+        // Android gives the focus to its own windows over the game (the notification shade, the first full screen hint):
+        // input only. The game's focus loss would end the intro and release the sound; SDL pauses an app sent away.
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            Post(h, WM_ACTIVATE, WA_ACTIVE, 0);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            Post(h, WM_ACTIVATE, WA_INACTIVE, 0);
+            break;
+#else
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             Post(h, WM_ACTIVATEAPP, TRUE, 0);
             Post(h, WM_ACTIVATE, WA_ACTIVE, 0);
@@ -85,6 +95,7 @@ void Translate(const SDL_Event& e)
             Post(h, WM_KILLFOCUS, 0, 0);
             Post(h, WM_ACTIVATEAPP, FALSE, 0);
             break;
+#endif
         case SDL_EVENT_WINDOW_RESIZED:
             if (!sFullscreen && !(SDL_GetWindowFlags(sMainWindow->mSdl) & SDL_WINDOW_FULLSCREEN))
             {
