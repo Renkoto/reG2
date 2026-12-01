@@ -50,6 +50,9 @@ const Uint64 kDpadRepeatMs = 180;
 const f32 kFireForce = 0.35f;
 // In density-independent pixels at SIZE 100.
 const f32 kStickRadius = 60.0f;
+// In a vehicle the left stick is a steering bar: its half size and its knob's radius, in dp at SIZE 100.
+const f32 kBarHalfW = 100.0f, kBarHalfH = 32.0f, kKnobRadius = 24.0f;
+const f32 kSlideReach = kBarHalfW - kKnobRadius;
 const f32 kDpadSize = 150.0f;
 
 enum Mode
@@ -173,6 +176,7 @@ struct Stick
     bool mOn;
     f32 mX, mY; // where the finger landed, in frame pixels
     f32 mDx, mDy; // -1 to 1
+    f32 mSlide; // along the steering bar, -1 to 1
 };
 Stick sSticks[2];
 
@@ -361,6 +365,8 @@ void StickMove(s32 stick, f32 x, f32 y)
     }
     s.mDx = r > 0 ? dx / r : 0;
     s.mDy = r > 0 ? dy / r : 0;
+    const f32 reach = kSlideReach * sLayout.mUnit;
+    s.mSlide = reach > 0 ? SDL_clamp((x - s.mX) / reach, -1.0f, 1.0f) : 0;
 }
 
 // A synthesised mouse event at a finger's place, for the menus: window coordinates.
@@ -506,7 +512,7 @@ void StartFinger(const SDL_TouchFingerEvent& t)
             if (stick >= 0 && !sSticks[stick].mOn)
             {
                 f.mKind = stick ? kAimStick : kMoveStick;
-                sSticks[stick] = {true, x, y, 0, 0};
+                sSticks[stick] = {true, x, y, 0, 0, 0};
                 return;
             }
             f.mKind = kBlocked;
@@ -558,9 +564,9 @@ void MoveFinger(const SDL_TouchFingerEvent& t)
 }
 
 // In a vehicle the stick steers once past a quarter of its range (pad.cpp's CarAnalog), from two fifths of the
-// wheels' turn for this pad. A thumb on glass has no spring to feel the centre: by touch the steering starts further
-// out, at kSteerDeadZone, and grows with the square of the push from there.
-const f32 kSteerDeadZone = 0.35f;
+// wheels' turn for this pad. A thumb on glass has no spring to feel the centre: along the steering bar the steering
+// starts 21 dp out, kSteerDeadZone of its reach, and grows with the square of the slide from there.
+const f32 kSteerDeadZone = 21.0f / kSlideReach;
 const f32 kPadSteerDeadZone = 0.26f; // just past the pad's 8192 of 32768
 
 f32 SteerAxis(f32 dx)
@@ -609,8 +615,10 @@ const s32 kRowHeight = 10;
 const s32 kAtlasChars = 9;
 // The pause icon below the lines: the web page's (port/web/site/style.css), two bars 4 by 14 in 24, and a pixel of outline.
 const s32 kGlyphBox = 26;
-// Then the arrows, filled triangles pointing left, right, up and down, smoothed and outlined.
+// Then the arrows, filled triangles pointing left, right, up and down, smoothed and outlined; then the steering bar,
+// as the circle a capsule of kBarHalfW by kBarHalfH.
 const s32 kArrowBox = 64;
+const s32 kBarH = 80, kBarW = static_cast<s32>(kBarH * kBarHalfW / kBarHalfH);
 std::vector<u32> sText;
 s32 sTextW, sTextH, sGlyphTop;
 
@@ -640,6 +648,23 @@ bool InArrow(s32 arrow, f32 x, f32 y)
     const f32 along = arrow == 0 ? -x : arrow == 1 ? x : arrow == 2 ? -y : y;
     const f32 across = arrow < 2 ? y : x;
     return along >= -17.0f && fabsf(across) <= 22.0f * (17.0f - along) / 34.0f;
+}
+
+f32 RingAlpha(f32 d, f32 radiusPx);
+
+void MakeBar()
+{
+    const s32 top = sGlyphTop + kGlyphBox + kArrowBox;
+    const f32 half = kBarH / 2.0f;
+    for (s32 y = 0; y < kBarH; y++)
+    {
+        for (s32 x = 0; x < kBarW; x++)
+        {
+            const f32 dx = SDL_max(fabsf(x + 0.5f - kBarW / 2.0f) - (kBarW / 2.0f - half), 0.0f), dy = y + 0.5f - half;
+            const f32 a = RingAlpha(sqrtf(dx * dx + dy * dy) / half, half);
+            sText[static_cast<size_t>(top + y) * sTextW + x] = 0x00FFFFFFu | (static_cast<u32>(a * 255.0f + 0.5f) << 24);
+        }
+    }
 }
 
 void MakeArrows()
@@ -713,9 +738,9 @@ void MakeText()
             }
         }
     }
-    sTextW = SDL_max(kAtlasChars * 8 + 2, 4 * kArrowBox);
+    sTextW = SDL_max(SDL_max(kAtlasChars * 8 + 2, 4 * kArrowBox), kBarW);
     sGlyphTop = static_cast<s32>(lines.size()) * kRowHeight;
-    sTextH = sGlyphTop + kGlyphBox + kArrowBox;
+    sTextH = sGlyphTop + kGlyphBox + kArrowBox + kBarH;
     SDL_Surface* pSurface = SDL_CreateSurface(sTextW, sTextH, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* pRenderer = pSurface ? SDL_CreateSoftwareRenderer(pSurface) : NULL;
     if (!pRenderer)
@@ -760,6 +785,15 @@ void MakeText()
     SDL_DestroyRenderer(pRenderer);
     SDL_DestroySurface(pSurface);
     MakeArrows();
+    MakeBar();
+}
+
+// At d of the radius (radiusPx texels), faint inside and solid at the rim, antialiased at the outer edge.
+f32 RingAlpha(f32 d, f32 radiusPx)
+{
+    const f32 edge = SDL_clamp((1.0f - d) * radiusPx, 0.0f, 1.0f);
+    const f32 rim = SDL_clamp((d - 0.86f) * radiusPx + 0.5f, 0.0f, 1.0f);
+    return edge * (0.3f + 0.7f * rim);
 }
 
 // A white disc, faint inside and solid at its rim.
@@ -774,10 +808,7 @@ void MakeCircle()
         for (s32 x = 0; x < kCircleSize; x++)
         {
             const f32 dx = x + 0.5f - kCircleSize / 2.0f, dy = y + 0.5f - kCircleSize / 2.0f;
-            const f32 d = sqrtf(dx * dx + dy * dy) / (kCircleSize / 2.0f);
-            const f32 edge = SDL_clamp((1.0f - d) * kCircleSize / 2.0f, 0.0f, 1.0f); // antialiased outer edge
-            const f32 rim = SDL_clamp((d - 0.86f) * kCircleSize / 2.0f + 0.5f, 0.0f, 1.0f);
-            const f32 a = edge * (0.3f + 0.7f * rim);
+            const f32 a = RingAlpha(sqrtf(dx * dx + dy * dy) / (kCircleSize / 2.0f), kCircleSize / 2.0f);
             sCircle[static_cast<size_t>(y) * kCircleSize + x] = 0x00FFFFFFu | (static_cast<u32>(a * 255.0f + 0.5f) << 24);
         }
     }
@@ -800,6 +831,23 @@ void Quad(s32 slot, s32 texW, s32 texH, const u32* pPixels, f32 x0, f32 y0, f32 
 void Circle(f32 x, f32 y, f32 r, u32 rgba)
 {
     Quad(kCircleSlot, kCircleSize, kCircleSize, sCircle.data(), x - r, y - r, x + r, y + r, 0, 0, 1, 1, rgba, false);
+}
+
+void Text(Label label, f32 x, f32 y, f32 room, f32 alpha);
+
+// The steering bar centred on x, y, an arrow inside each end.
+void Bar(f32 x, f32 y, u32 rgba, f32 arrowAlpha)
+{
+    if (sText.empty())
+    {
+        return;
+    }
+    const f32 hw = kBarHalfW * sLayout.mUnit, hh = kBarHalfH * sLayout.mUnit;
+    const f32 top = static_cast<f32>(sGlyphTop + kGlyphBox + kArrowBox);
+    Quad(kTextSlot, sTextW, sTextH, sText.data(), x - hw, y - hh, x + hw, y + hh, 0, top / sTextH,
+         static_cast<f32>(kBarW) / sTextW, 1.0f, rgba, false);
+    Text(kLeftLabel, x - hw + hh, y, hh * 1.4f, arrowAlpha);
+    Text(kRightLabel, x + hw - hh, y, hh * 1.4f, arrowAlpha);
 }
 
 void Text(Label label, f32 x, f32 y, f32 room, f32 alpha)
@@ -825,7 +873,8 @@ void Text(Label label, f32 x, f32 y, f32 room, f32 alpha)
         const f32 size = room * 0.8f, half = size / 2;
         Quad(kTextSlot, sTextW, sTextH, sText.data(), x - half, y - half, x + half, y + half,
              static_cast<f32>(arrow * kArrowBox) / sTextW, static_cast<f32>(sGlyphTop + kGlyphBox) / sTextH,
-             static_cast<f32>((arrow + 1) * kArrowBox) / sTextW, 1.0f, Rgba(0xFFFFFF, alpha), false);
+             static_cast<f32>((arrow + 1) * kArrowBox) / sTextW, static_cast<f32>(sGlyphTop + kGlyphBox + kArrowBox) / sTextH,
+             Rgba(0xFFFFFF, alpha), false);
         return;
     }
     const char* pCode = gText_0x14 ? strchr(kLanguageCodes, gText_0x14->mLangCode) : NULL;
@@ -918,16 +967,23 @@ void Update()
     const Mode mode = CurrentMode();
     if (mode != sMode || visible != sVisible)
     {
-        // A layout's held controls do not carry over to the next one.
+        // A layout's held controls do not carry over to the next one, but the left stick's thumb does between on foot
+        // and a vehicle.
+        const bool keepMove = visible == sVisible && mode != kMenu && sMode != kMenu;
         for (Finger& f : sFingers)
         {
-            if (f.mKind != kNone && f.mKind != kMouseFinger)
+            if (f.mKind != kNone && f.mKind != kMouseFinger && !(keepMove && f.mKind == kMoveStick))
             {
                 f.mKind = kBlocked;
             }
         }
+        const Stick move = sSticks[0];
         memset(sButtons, 0, sizeof(sButtons));
         memset(sSticks, 0, sizeof(sSticks));
+        if (keepMove)
+        {
+            sSticks[0] = move;
+        }
         sDpadDir = 0;
         sDpadQueue.clear();
         DpadPush(0);
@@ -971,8 +1027,9 @@ void Update()
     {
         if (sSticks[i].mOn)
         {
-            axes[i * 2] = static_cast<s32>((i == 0 && sMode == kCar ? SteerAxis(sSticks[i].mDx) : sSticks[i].mDx) * 32767);
-            axes[i * 2 + 1] = static_cast<s32>(sSticks[i].mDy * 32767);
+            const bool bar = i == 0 && sMode == kCar;
+            axes[i * 2] = static_cast<s32>((bar ? SteerAxis(sSticks[i].mSlide) : sSticks[i].mDx) * 32767);
+            axes[i * 2 + 1] = bar ? 0 : static_cast<s32>(sSticks[i].mDy * 32767);
         }
     }
     const f32 aimForce = sqrtf(sSticks[1].mDx * sSticks[1].mDx + sSticks[1].mDy * sSticks[1].mDy);
@@ -1061,6 +1118,13 @@ void Draw()
             y = s.mY;
         }
         const f32 faint = s.mOn ? 1.0f : 0.5f;
+        if (i == 0 && sMode == kCar)
+        {
+            Bar(x, y, Rgba(kWhite, opacity * 0.6f * faint), SDL_min(1.0f, opacity + 0.3f) * faint);
+            const f32 knobR = kKnobRadius * sLayout.mUnit;
+            Circle(x + s.mSlide * kSlideReach * sLayout.mUnit, y, knobR, Rgba(kWhite, opacity * faint));
+            continue;
+        }
         Circle(x, y, stickR, Rgba(kWhite, opacity * 0.6f * faint));
         const bool firing = i == 1 && s.mOn && sqrtf(s.mDx * s.mDx + s.mDy * s.mDy) >= kFireForce;
         Circle(x + s.mDx * stickR, y + s.mDy * stickR, stickR * 0.45f, Rgba(firing ? kHeld : kWhite, opacity * faint));
