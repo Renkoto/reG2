@@ -1,5 +1,6 @@
 #include "touch_controls.hpp"
 #include "Frontend.hpp"
+#include "gtx_0x106C.hpp"
 #include "Game.hpp"
 #include "Ped.hpp"
 #include "Player.hpp"
@@ -20,6 +21,7 @@ SDL_Window* port_MainSDLWindow();
 void port_FrameSize(int* pW, int* pH);
 void port_OnInputEvent(const SDL_Event& e);
 void port_DrawPicture(s32 slot, s32 width, s32 height, const u32* pRgba, const f32* pXyuv, const u32* pColours, s32 count, bool nearest);
+void port_FreePictures();
 extern void (*gPortSceneOverlay)();
 
 namespace PortTouch
@@ -29,6 +31,7 @@ namespace
 // After the prompts' (port/src/prompts.cpp).
 const s32 kCircleSlot = 4;
 const s32 kTextSlot = 5;
+const s32 kLabelSlot = 6;
 
 // SDL_GamepadButton bits and SDL_GamepadAxis indices.
 const u32 kA = 1u << SDL_GAMEPAD_BUTTON_SOUTH, kB = 1u << SDL_GAMEPAD_BUTTON_EAST, kX = 1u << SDL_GAMEPAD_BUTTON_WEST,
@@ -55,6 +58,8 @@ const f32 kStickRadius = 60.0f;
 // In a vehicle the left stick is a steering bar: its half size and its knob's radius, in dp at SIZE 100.
 const f32 kBarHalfW = 100.0f, kBarHalfH = 32.0f, kKnobRadius = 24.0f;
 const f32 kSlideReach = kBarHalfW - kKnobRadius;
+// The shapes' looks (ShapeAlpha): solid, thin rim.
+const s32 kLooks = 2;
 const f32 kDpadSize = 150.0f;
 
 enum Mode
@@ -719,7 +724,7 @@ const s32 kAtlasChars = 9;
 // The pause icon below the lines: the web page's (port/web/site/style.css), two bars 4 by 14 in 24, and a pixel of outline.
 const s32 kGlyphBox = 26;
 // Then the arrows, filled triangles pointing left, right, up and down, and a cross, smoothed and outlined; then the
-// steering bar, as the circle a capsule of kBarHalfW by kBarHalfH.
+// steering bar in the circle's looks, a capsule of kBarHalfW by kBarHalfH.
 const s32 kArrowBox = 64;
 const s32 kBarH = 80, kBarW = static_cast<s32>(kBarH * kBarHalfW / kBarHalfH);
 std::vector<u32> sText;
@@ -761,19 +766,22 @@ bool InArrow(s32 arrow, f32 x, f32 y)
     return along >= -17.0f && fabsf(across) <= 22.0f * (17.0f - along) / 34.0f;
 }
 
-f32 RingAlpha(f32 d, f32 radiusPx);
+f32 ShapeAlpha(s32 look, f32 d, f32 radiusPx);
 
 void MakeBar()
 {
-    const s32 top = sGlyphTop + kGlyphBox + kArrowBox;
     const f32 half = kBarH / 2.0f;
-    for (s32 y = 0; y < kBarH; y++)
+    for (s32 look = 0; look < kLooks; look++)
     {
-        for (s32 x = 0; x < kBarW; x++)
+        const s32 top = sGlyphTop + kGlyphBox + kArrowBox + look * kBarH;
+        for (s32 y = 0; y < kBarH; y++)
         {
-            const f32 dx = SDL_max(fabsf(x + 0.5f - kBarW / 2.0f) - (kBarW / 2.0f - half), 0.0f), dy = y + 0.5f - half;
-            const f32 a = RingAlpha(sqrtf(dx * dx + dy * dy) / half, half);
-            sText[static_cast<size_t>(top + y) * sTextW + x] = 0x00FFFFFFu | (static_cast<u32>(a * 255.0f + 0.5f) << 24);
+            for (s32 x = 0; x < kBarW; x++)
+            {
+                const f32 dx = SDL_max(fabsf(x + 0.5f - kBarW / 2.0f) - (kBarW / 2.0f - half), 0.0f), dy = y + 0.5f - half;
+                const f32 a = ShapeAlpha(look, sqrtf(dx * dx + dy * dy) / half, half);
+                sText[static_cast<size_t>(top + y) * sTextW + x] = 0x00FFFFFFu | (static_cast<u32>(a * 255.0f + 0.5f) << 24);
+            }
         }
     }
 }
@@ -851,7 +859,7 @@ void MakeText()
     }
     sTextW = SDL_max(SDL_max(kAtlasChars * 8 + 2, 5 * kArrowBox), kBarW);
     sGlyphTop = static_cast<s32>(lines.size()) * kRowHeight;
-    sTextH = sGlyphTop + kGlyphBox + kArrowBox + kBarH;
+    sTextH = sGlyphTop + kGlyphBox + kArrowBox + kBarH * kLooks;
     SDL_Surface* pSurface = SDL_CreateSurface(sTextW, sTextH, SDL_PIXELFORMAT_RGBA32);
     SDL_Renderer* pRenderer = pSurface ? SDL_CreateSoftwareRenderer(pSurface) : NULL;
     if (!pRenderer)
@@ -899,28 +907,31 @@ void MakeText()
     MakeBar();
 }
 
-// At d of the radius (radiusPx texels), faint inside and solid at the rim, antialiased at the outer edge.
-f32 RingAlpha(f32 d, f32 radiusPx)
+// At d of the radius (radiusPx texels), antialiased at the outer edge: look 0 solid, 1 a thin rim.
+f32 ShapeAlpha(s32 look, f32 d, f32 radiusPx)
 {
     const f32 edge = SDL_clamp((1.0f - d) * radiusPx, 0.0f, 1.0f);
-    const f32 rim = SDL_clamp((d - 0.86f) * radiusPx + 0.5f, 0.0f, 1.0f);
-    return edge * (0.3f + 0.7f * rim);
+    return look == 0 ? edge : edge * SDL_clamp((d - 0.95f) * radiusPx + 0.5f, 0.0f, 1.0f);
 }
 
-// A white disc, faint inside and solid at its rim.
-const s32 kCircleSize = 64;
+// White discs side by side, one per look.
+const s32 kCircleSize = 128;
 std::vector<u32> sCircle;
 
 void MakeCircle()
 {
-    sCircle.resize(kCircleSize * kCircleSize);
-    for (s32 y = 0; y < kCircleSize; y++)
+    const s32 w = kCircleSize * kLooks;
+    sCircle.resize(static_cast<size_t>(w) * kCircleSize);
+    for (s32 look = 0; look < kLooks; look++)
     {
-        for (s32 x = 0; x < kCircleSize; x++)
+        for (s32 y = 0; y < kCircleSize; y++)
         {
-            const f32 dx = x + 0.5f - kCircleSize / 2.0f, dy = y + 0.5f - kCircleSize / 2.0f;
-            const f32 a = RingAlpha(sqrtf(dx * dx + dy * dy) / (kCircleSize / 2.0f), kCircleSize / 2.0f);
-            sCircle[static_cast<size_t>(y) * kCircleSize + x] = 0x00FFFFFFu | (static_cast<u32>(a * 255.0f + 0.5f) << 24);
+            for (s32 x = 0; x < kCircleSize; x++)
+            {
+                const f32 dx = x + 0.5f - kCircleSize / 2.0f, dy = y + 0.5f - kCircleSize / 2.0f;
+                const f32 a = ShapeAlpha(look, sqrtf(dx * dx + dy * dy) / (kCircleSize / 2.0f), kCircleSize / 2.0f);
+                sCircle[static_cast<size_t>(y) * w + look * kCircleSize + x] = 0x00FFFFFFu | (static_cast<u32>(a * 255.0f + 0.5f) << 24);
+            }
         }
     }
 }
@@ -939,26 +950,176 @@ void Quad(s32 slot, s32 texW, s32 texH, const u32* pPixels, f32 x0, f32 y0, f32 
     port_DrawPicture(slot, texW, texH, pPixels, xyuv, colours, 6, nearest);
 }
 
-void Circle(f32 x, f32 y, f32 r, u32 rgba)
+void Circle(f32 x, f32 y, f32 r, u32 rgba, s32 look)
 {
-    Quad(kCircleSlot, kCircleSize, kCircleSize, sCircle.data(), x - r, y - r, x + r, y + r, 0, 0, 1, 1, rgba, false);
+    Quad(kCircleSlot, kCircleSize * kLooks, kCircleSize, sCircle.data(), x - r, y - r, x + r, y + r,
+         static_cast<f32>(look) / kLooks, 0, static_cast<f32>(look + 1) / kLooks, 1, rgba, false);
+}
+
+// The controls' look: a light dark body, a thin white rim over a soft shadow; held, the body lit. alpha follows OPACITY.
+void Plate(f32 x, f32 y, f32 r, f32 alpha, bool held)
+{
+    Circle(x, y, r, Rgba(0x000000, alpha * 0.47f), 0);
+    if (held)
+    {
+        Circle(x, y, r, Rgba(0xFFFFFF, alpha * 0.3f), 0);
+    }
+    Circle(x, y + r * 0.02f, r, Rgba(0x000000, alpha * 0.45f), 1);
+    Circle(x, y, r, Rgba(0xFFFFFF, SDL_min(1.0f, alpha * (held ? 1.25f : 0.75f))), 1);
 }
 
 void Text(Label label, f32 x, f32 y, f32 room, f32 alpha);
 
-// The steering bar centred on x, y, an arrow inside each end.
-void Bar(f32 x, f32 y, u32 rgba, f32 arrowAlpha)
+void BarLook(f32 x, f32 y, u32 rgba, s32 look)
+{
+    const f32 hw = kBarHalfW * sLayout.mUnit, hh = kBarHalfH * sLayout.mUnit;
+    const f32 top = static_cast<f32>(sGlyphTop + kGlyphBox + kArrowBox + look * kBarH);
+    Quad(kTextSlot, sTextW, sTextH, sText.data(), x - hw, y - hh, x + hw, y + hh, 0, top / sTextH,
+         static_cast<f32>(kBarW) / sTextW, (top + kBarH) / sTextH, rgba, false);
+}
+
+// The steering bar centred on x, y, as a plate, an arrow inside each end.
+void Bar(f32 x, f32 y, f32 alpha, f32 arrowAlpha)
 {
     if (sText.empty())
     {
         return;
     }
     const f32 hw = kBarHalfW * sLayout.mUnit, hh = kBarHalfH * sLayout.mUnit;
-    const f32 top = static_cast<f32>(sGlyphTop + kGlyphBox + kArrowBox);
-    Quad(kTextSlot, sTextW, sTextH, sText.data(), x - hw, y - hh, x + hw, y + hh, 0, top / sTextH,
-         static_cast<f32>(kBarW) / sTextW, 1.0f, rgba, false);
+    BarLook(x, y, Rgba(0x000000, alpha * 0.47f), 0);
+    BarLook(x, y + hh * 0.04f, Rgba(0x000000, alpha * 0.45f), 1);
+    BarLook(x, y, Rgba(0xFFFFFF, SDL_min(1.0f, alpha * 0.7f)), 1);
     Text(kLeftLabel, x - hw + hh, y, hh * 1.4f, arrowAlpha);
     Text(kRightLabel, x + hw - hh, y, hh * 1.4f, arrowAlpha);
+}
+
+// The labels in the game's own font, the pause menu's in a game and the menus' before one, made from its glyphs as the
+// game's data has them: their light pixels white, the rest (that font's red edge) a dark edge. Each line a row.
+std::vector<u32> sLabels;
+s32 sLabelsW, sLabelsH;
+s32 sLabelRow[kNumLabels][2], sLabelW[kNumLabels][2], sLabelH;
+s32 sLabelLines[kNumLabels];
+const void* sLabelsStyle;
+s32 sLabelsFont = -1, sLabelsLang = -1;
+
+bool MakeLabels(s32 lang)
+{
+    gtx_0x106C* pGtx = gGtx_0x106C;
+    const s32 font = port_GameRunning() ? gStylePauseFont : gFrontendNormalFont;
+    if (!pGtx || !pGtx->mFontBase || !pGtx->mPhysicalPalettes || font < 0 || font >= pGtx->mFontBase->mFontCount)
+    {
+        return false;
+    }
+    if (pGtx == sLabelsStyle && font == sLabelsFont && lang == sLabelsLang)
+    {
+        return !sLabels.empty();
+    }
+    const bool upload = !sLabels.empty();
+    sLabelsStyle = pGtx, sLabelsFont = font, sLabelsLang = lang;
+    sLabels.clear();
+    const u16 fontType = static_cast<u16>(font);
+    const s32 space = pGtx->GetSpaceCharWidth(&fontType);
+    const auto glyph = [&](char c) { return pGtx->GetSpriteTrueIndex(sprite_types_enum::font_7, pGtx->GetSpriteIdxFromFont(fontType, c - 33)); };
+    // Each line's width and the tallest glyph, then the pixels.
+    s32 rows = 0;
+    sLabelsW = 1, sLabelH = 1;
+    for (s32 i = 0; i < kNumLabels; i++)
+    {
+        sLabelLines[i] = 0;
+        for (const char* p = kLabels[lang][i]; *p && sLabelLines[i] < 2;)
+        {
+            s32 w = 0;
+            for (; *p && *p != '\n'; p++)
+            {
+                if (*p == ' ' || *p < 33)
+                {
+                    w += space;
+                    continue;
+                }
+                const sprite_index* pIndex = pGtx->get_sprite_index(glyph(*p));
+                w += pIndex->mWidth;
+                sLabelH = SDL_max(sLabelH, static_cast<s32>(pIndex->mHeight));
+            }
+            p += *p == '\n';
+            sLabelW[i][sLabelLines[i]] = w;
+            sLabelRow[i][sLabelLines[i]++] = rows++;
+            sLabelsW = SDL_max(sLabelsW, w);
+        }
+    }
+    sLabelsH = rows * (sLabelH + 2);
+    sLabels.assign(static_cast<size_t>(sLabelsW) * sLabelsH, 0);
+    for (s32 i = 0; i < kNumLabels; i++)
+    {
+        const char* p = kLabels[lang][i];
+        for (s32 line = 0; line < sLabelLines[i]; line++)
+        {
+            s32 x = 0;
+            const s32 top = sLabelRow[i][line] * (sLabelH + 2) + 1;
+            for (; *p && *p != '\n'; p++)
+            {
+                if (*p == ' ' || *p < 33)
+                {
+                    x += space;
+                    continue;
+                }
+                const u16 index = glyph(*p);
+                const sprite_index* pIndex = pGtx->get_sprite_index(index);
+                const u8* pPal = pGtx->GetPalData(pGtx->get_phys_pal(pGtx->GetTruePalette(palette_types_enum::sprites_2, index)));
+                for (s32 y = 0; y < pIndex->mHeight; y++)
+                {
+                    for (s32 gx = 0; gx < pIndex->mWidth; gx++)
+                    {
+                        const u8 c = pIndex->mpData[y * 256 + gx];
+                        if (!c || x + gx >= sLabelsW)
+                        {
+                            continue;
+                        }
+                        // Palette entries are 64 dwords apart, 0x00RRGGBB.
+                        u32 rgb;
+                        memcpy(&rgb, pPal + c * 256, 4);
+                        const u32 v = SDL_min(SDL_min((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF), rgb & 0xFF);
+                        sLabels[static_cast<size_t>(top + y) * sLabelsW + x + gx] = v > 150 ? (v | (v << 8) | (v << 16) | 0xFF000000u) : 0xC8000000u;
+                    }
+                }
+                x += pIndex->mWidth;
+            }
+            p += *p == '\n';
+        }
+    }
+    if (upload)
+    {
+        port_FreePictures(); // the pictures upload again from their pixels: this atlas's new ones too
+    }
+    return true;
+}
+
+// A label in the game's font, centred, at most room wide; false without one.
+bool GameText(Label label, s32 lang, f32 x, f32 y, f32 room, f32 alpha)
+{
+    if (!MakeLabels(lang) || !sLabelLines[label])
+    {
+        return false;
+    }
+    s32 widest = 1;
+    for (s32 i = 0; i < sLabelLines[label]; i++)
+    {
+        widest = SDL_max(widest, sLabelW[label][i]);
+    }
+    const f32 scale = SDL_min(room * 0.8f / widest, room * 0.25f / sLabelH);
+    const f32 lineH = (sLabelH + 2) * scale;
+    for (s32 i = 0; i < sLabelLines[label]; i++)
+    {
+        const f32 w = sLabelW[label][i] * scale;
+        const f32 left = x - w / 2, top = y - sLabelLines[label] * lineH / 2 + i * lineH;
+        const f32 v0 = static_cast<f32>(sLabelRow[label][i] * (sLabelH + 2)) / sLabelsH;
+        const f32 v1 = static_cast<f32>((sLabelRow[label][i] + 1) * (sLabelH + 2)) / sLabelsH;
+        const f32 u1 = static_cast<f32>(sLabelW[label][i]) / sLabelsW;
+        Quad(kLabelSlot, sLabelsW, sLabelsH, sLabels.data(), left + scale, top + 2 * scale, left + w + scale, top + lineH + 2 * scale, 0,
+             v0, u1, v1, Rgba(0x000000, alpha * 0.4f), false);
+        Quad(kLabelSlot, sLabelsW, sLabelsH, sLabels.data(), left, top, left + w, top + lineH, 0, v0, u1, v1,
+             Rgba(0xFFFFFF, alpha), false);
+    }
+    return true;
 }
 
 void Text(Label label, f32 x, f32 y, f32 room, f32 alpha)
@@ -990,6 +1151,10 @@ void Text(Label label, f32 x, f32 y, f32 room, f32 alpha)
     }
     const char* pCode = gText_0x14 ? strchr(kLanguageCodes, gText_0x14->mLangCode) : NULL;
     const s32 lang = pCode && *pCode ? static_cast<s32>(pCode - kLanguageCodes) : 0;
+    if (GameText(label, lang, x, y, room, alpha))
+    {
+        return;
+    }
     const s32 lines = sLines[lang][label];
     s32 widest = 1;
     for (s32 i = 0; i < lines; i++)
@@ -1180,8 +1345,8 @@ void Draw()
         MakeText();
     }
     MakeLayout();
-    const f32 opacity = PortSettings::TouchOpacity();
-    const u32 kWhite = 0xFFFFFF, kHeld = 0xFFD84A;
+    // OPACITY's default (60%) is the look as designed.
+    const f32 k = PortSettings::TouchOpacity() / 0.6f;
     for (s32 i = 0; i < kNumButtons; i++)
     {
         const Button& b = kButtons[i];
@@ -1191,9 +1356,8 @@ void Draw()
         }
         f32 x, y, r;
         ButtonPlace(b, &x, &y, &r);
-        const bool held = sButtons[i].mFingers > 0;
-        Circle(x, y, r, Rgba(held ? kHeld : kWhite, opacity * (held ? 1.0f : 0.8f)));
-        Text(b.mLabel, x, y, r * 1.6f, SDL_min(1.0f, opacity + 0.3f));
+        Plate(x, y, r, k, sButtons[i].mFingers > 0);
+        Text(b.mLabel, x, y, r * 1.6f, SDL_min(1.0f, k * 0.95f));
     }
     if (sMode == kMap)
     {
@@ -1203,7 +1367,7 @@ void Draw()
     {
         f32 x, y, r;
         DpadPlace(&x, &y, &r);
-        Circle(x, y, r, Rgba(kWhite, opacity * 0.6f));
+        Plate(x, y, r, k, false);
         const struct
         {
             u32 mBit;
@@ -1215,9 +1379,9 @@ void Draw()
             const f32 ax = x + arm.mDx * r * 0.62f, ay = y + arm.mDy * r * 0.62f;
             if (sDpadDir == arm.mBit)
             {
-                Circle(ax, ay, r * 0.3f, Rgba(kHeld, opacity));
+                Circle(ax, ay, r * 0.3f, Rgba(0xFFFFFF, SDL_min(1.0f, k * 0.3f)), 0);
             }
-            Text(arm.mLabel, ax, ay, r * 0.5f, SDL_min(1.0f, opacity + 0.3f));
+            Text(arm.mLabel, ax, ay, r * 0.5f, SDL_min(1.0f, k * 0.9f));
         }
         return;
     }
@@ -1233,16 +1397,16 @@ void Draw()
             y = s.mY;
         }
         const f32 faint = s.mOn ? 1.0f : 0.5f;
+        const f32 knob = SDL_min(1.0f, k * (s.mOn ? 0.5f : 0.35f));
         if (i == 0 && sMode == kCar)
         {
-            Bar(x, y, Rgba(kWhite, opacity * 0.6f * faint), SDL_min(1.0f, opacity + 0.3f) * faint);
-            const f32 knobR = kKnobRadius * sLayout.mUnit;
-            Circle(x + s.mSlide * kSlideReach * sLayout.mUnit, y, knobR, Rgba(kWhite, opacity * faint));
+            Bar(x, y, k * 0.8f * faint, SDL_min(1.0f, k * 0.8f) * faint);
+            Circle(x + s.mSlide * kSlideReach * sLayout.mUnit, y, kKnobRadius * sLayout.mUnit, Rgba(0xFFFFFF, knob), 0);
             continue;
         }
-        Circle(x, y, stickR, Rgba(kWhite, opacity * 0.6f * faint));
+        Plate(x, y, stickR, k * 0.8f * faint, false);
         const bool firing = i == 1 && s.mOn && sqrtf(s.mDx * s.mDx + s.mDy * s.mDy) >= kFireForce;
-        Circle(x + s.mDx * stickR, y + s.mDy * stickR, stickR * 0.45f, Rgba(firing ? kHeld : kWhite, opacity * faint));
+        Circle(x + s.mDx * stickR, y + s.mDy * stickR, stickR * 0.42f, Rgba(firing ? 0xFFD84A : 0xFFFFFF, knob), 0);
     }
 }
 } // namespace PortTouch

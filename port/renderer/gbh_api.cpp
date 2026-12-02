@@ -1342,7 +1342,7 @@ namespace
 // The port's own pictures: first those of port/src/welcome.cpp, port/src/prompts.cpp and port/src/touch_controls.cpp
 // (port_DrawPicture), then the MINIMAP's (port_DrawMinimap, two per PortMinimap slot, one per scale). A texture is
 // uploaded from its pixels the first time and again when their version changes.
-const s32 kNumPictures = 6;
+const s32 kNumPictures = 7;
 const s32 kNumMinimapTextures = 64;
 RTexture* gPictures[kNumPictures + kNumMinimapTextures];
 u32 gPictureVersions[kNumPictures + kNumMinimapTextures];
