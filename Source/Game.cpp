@@ -77,6 +77,8 @@
 #include "../port/src/rumble.hpp"
 // Port: HEAT HAZE over fires (Draw).
 #include "../port/src/heat_haze.hpp"
+// Port: TWIN STICK split frames freed with the game's palettes (FreeSplits).
+#include "../port/src/twin_stick.hpp"
 #endif
 
 // A service only the server runs draws its own random numbers in a network game (port/src/rand/owner.hpp)
@@ -1364,6 +1366,7 @@ Game::~Game()
     // Port: unset as before a session's first game. It pointed into a player deleted here, and AIM CAMERA reads it in
     // the next game's first logic step, before Game::Draw sets it again.
     gViewCamera = NULL;
+    PortTwinStick::FreeSplits();
 #endif
 
     GTA2_DELETE_AND_NULL(gpRng);

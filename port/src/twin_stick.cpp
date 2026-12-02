@@ -385,15 +385,16 @@ void SplitFrame(Split* pS, const u8* pData)
 }
 
 // The sprite's frame idx split, made once per frame and kept; NULL if it cannot be.
+Split sSplits[kMaxSplit];
+bool sSplitsInit = false;
+
 const Split* GetSplit(const Sprite* pSprite, s32 idx)
 {
-    static Split sSplits[kMaxSplit];
-    static bool sInit = false;
-    for (s32 i = 0; i < kMaxSplit && !sInit; i++)
+    for (s32 i = 0; i < kMaxSplit && !sSplitsInit; i++)
     {
         sSplits[i].mSprite = -1;
     }
-    sInit = true;
+    sSplitsInit = true;
     const s32 sprite = gGtx_0x106C->GetSpriteTrueIndex(pSprite->mSpriteTypeEnum, idx);
     const u16 pal = gGtx_0x106C->get_phys_pal(pSprite->GetTruePalette());
     Split* pS = NULL;
@@ -934,6 +935,19 @@ void AimCamera(Camera* pCamera, Ped* pPed, Fix16& x, Fix16& y)
         y += Fix16(sLookY);
     }
 #endif
+}
+
+void FreeSplits()
+{
+    for (s32 i = 0; i < kMaxSplit && sSplitsInit; i++)
+    {
+        if (sSplits[i].mSprite >= 0)
+        {
+            pgbh_FreeTexture(sSplits[i].mpTorso);
+            pgbh_FreeTexture(sSplits[i].mpLegs);
+        }
+        sSplits[i].mSprite = -1;
+    }
 }
 } // namespace PortTwinStick
 
