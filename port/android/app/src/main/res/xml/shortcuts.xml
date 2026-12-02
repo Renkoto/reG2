@@ -3,7 +3,7 @@
     <shortcut
         android:shortcutId="import"
         android:enabled="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_shortcut_import"
         android:shortcutShortLabel="@string/shortcut_import">
         <intent
             android:action="org.reg2.action.SETUP"

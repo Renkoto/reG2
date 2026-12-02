@@ -18,14 +18,8 @@ val reg2Version = setting("reg2.version", "REG2_VERSION") ?: "0.1.0-dev"
 // arm64-v8a; x86_64 (-Preg2.abi=x86_64, with deps.sh's libraries for it) for an emulator.
 val abi = setting("reg2.abi", "REG2_ANDROID_ABI") ?: "arm64-v8a"
 
-// The reG2 logo as the launcher icon, and libSDL3.so beside the app's own libraries.
-val generatedRes = layout.buildDirectory.dir("generated/reg2/res")
+// libSDL3.so beside the app's own libraries.
 val generatedJniLibs = layout.buildDirectory.dir("generated/reg2/jniLibs")
-val copyIcon by tasks.registering(Copy::class) {
-    from(rootProject.file("../resources/reg2_512.png"))
-    rename { "ic_launcher.png" }
-    into(generatedRes.map { it.dir("drawable-nodpi") })
-}
 val copySdl by tasks.registering(Copy::class) {
     from("$deps/lib/libSDL3.so")
     into(generatedJniLibs.map { it.dir(abi) })
@@ -78,7 +72,6 @@ android {
 
     sourceSets["main"].apply {
         java.srcDir("$deps/sdl-java")
-        res.srcDir(generatedRes)
         jniLibs.srcDir(generatedJniLibs)
     }
 
@@ -129,5 +122,5 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn(copyIcon, copySdl)
+    dependsOn(copySdl)
 }
