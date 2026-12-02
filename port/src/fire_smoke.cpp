@@ -18,6 +18,7 @@
 
 #if defined(GTA2_PORT_SDL)
 void port_ClearSmokeLights();
+bool port_PerPixelLighting();
 void port_DrawParticles(s32 slot, s32 width, s32 height, const u32* pRgba, u32 version, const f32* pCorners, const u32* pColours,
                         s32 count, bool additive);
 #endif
@@ -148,6 +149,9 @@ const s32 kCell = 34;
 const s32 kAtlasW = 256, kAtlasH = 128;
 const s32 kCellsPerRow = kAtlasW / kCell;
 u32 sSmokePixels[kAtlasW * kAtlasH];
+// Each frame's texels that can show, in its cell (left, top, right, bottom): its opaque box grown by what the
+// filtering and the sample shift reach.
+f32 sFrameBox[kFrames][4];
 u32 sSmokeVersion;
 const void* sSmokeSource;
 
@@ -219,6 +223,32 @@ bool MakeSmokeTexture()
             {
                 px = (px & 0xFFFFFFu) | 0x8C000000u;
             }
+        }
+    }
+    for (s32 f = 0; f < kFrames; f++)
+    {
+        const s32 cx = (f % kCellsPerRow) * kCell, cy = (f / kCellsPerRow) * kCell;
+        s32 x0 = kCell, y0 = kCell, x1 = 0, y1 = 0;
+        for (s32 y = 0; y < kCell; y++)
+        {
+            for (s32 x = 0; x < kCell; x++)
+            {
+                if (sSmokePixels[(cy + y) * kAtlasW + cx + x])
+                {
+                    x0 = x < x0 ? x : x0, x1 = x + 1 > x1 ? x + 1 : x1;
+                    y0 = y < y0 ? y : y0, y1 = y + 1 > y1 ? y + 1 : y1;
+                }
+            }
+        }
+        const s32 kMargin = 3;
+        sFrameBox[f][0] = static_cast<f32>(x0 - kMargin > 0 ? x0 - kMargin : 0);
+        sFrameBox[f][1] = static_cast<f32>(y0 - kMargin > 0 ? y0 - kMargin : 0);
+        sFrameBox[f][2] = static_cast<f32>(x1 + kMargin < kCell ? x1 + kMargin : kCell);
+        sFrameBox[f][3] = static_cast<f32>(y1 + kMargin < kCell ? y1 + kMargin : kCell);
+        if (x1 <= x0 || y1 <= y0)
+        {
+            sFrameBox[f][0] = sFrameBox[f][1] = 0.0f;
+            sFrameBox[f][2] = sFrameBox[f][3] = static_cast<f32>(kCell);
         }
     }
     sSmokeSource = pFirst->mpData;
@@ -383,19 +413,23 @@ void Emit(Emitter& e, f64 now, f32 dt)
     }
 }
 
-// One quad: corners round the screen centre (sx, sy), half sizes in pixels and blocks, turned by angle.
-void Corners(f32* pOut, f32 sx, f32 sy, f32 halfPx, f32 x, f32 y, f32 z, f32 halfWorld, f32 angle, f32 u0, f32 v0, f32 du, f32 dv)
+// One quad: corners round the screen centre (sx, sy), half sizes in pixels and blocks, turned by angle; pPart, when
+// given, the part of the square drawn (left, top, right, bottom from -1 to 1), its texture coordinates in proportion.
+void Corners(f32* pOut, f32 sx, f32 sy, f32 halfPx, f32 x, f32 y, f32 z, f32 halfWorld, f32 angle, f32 u0, f32 v0, f32 du, f32 dv,
+             const f32* pPart = NULL)
 {
     const f32 c = cosf(angle), s = sinf(angle);
-    const f32 kx[4] = {-1, 1, 1, -1}, ky[4] = {-1, -1, 1, 1};
+    static const f32 kWhole[4] = {-1.0f, -1.0f, 1.0f, 1.0f};
+    const f32* b = pPart ? pPart : kWhole;
+    const f32 kx[4] = {b[0], b[2], b[2], b[0]}, ky[4] = {b[1], b[1], b[3], b[3]};
     for (s32 i = 0; i < 4; i++)
     {
         const f32 rx = kx[i] * c - ky[i] * s, ry = kx[i] * s + ky[i] * c;
         f32* o = &pOut[i * 7];
         o[0] = sx + rx * halfPx;
         o[1] = sy + ry * halfPx;
-        o[2] = u0 + (kx[i] > 0 ? du : 0.0f);
-        o[3] = v0 + (ky[i] > 0 ? dv : 0.0f);
+        o[2] = u0 + (kx[i] + 1.0f) * 0.5f * du;
+        o[3] = v0 + (ky[i] + 1.0f) * 0.5f * dv;
         o[4] = x + rx * halfWorld;
         o[5] = y + ry * halfWorld;
         o[6] = z;
@@ -429,7 +463,7 @@ void MarkLayers(s32* pStart, const s32* pLayers, s32 count)
     }
 }
 
-void BuildPuffs(f64 now)
+void BuildPuffs(f64 now, bool trim)
 {
     // Lowest first, so that the wisps higher up, nearer the camera, cover them.
     static f32 sZ[kMaxPuffs];
@@ -510,7 +544,20 @@ void BuildPuffs(f64 now)
         const bool flip = Hash(p.mSeed, 6) < 0.5f;
         const f32 du = static_cast<f32>(kCell) / kAtlasW, dv = static_cast<f32>(kCell) / kAtlasH;
         const f32 u0 = (frame % kCellsPerRow) * du, v0 = (frame / kCellsPerRow) * dv;
-        Corners(&sPuffCorners[count * 28], sx, sy, half, x, y, z, size * 0.5f, spin, flip ? u0 + du : u0, v0, flip ? -du : du, dv);
+        // Only the frame's texels that can show, where that changes no pixel: magnified (level 0 of the mip levels, no
+        // farther reach) and with the light per pixel (a colour per corner would be spread differently).
+        f32 part[4];
+        const bool cut = trim && 2.0f * half >= kCell;
+        if (cut)
+        {
+            const f32* box = sFrameBox[frame];
+            part[0] = (flip ? kCell - box[2] : box[0]) * (2.0f / kCell) - 1.0f;
+            part[1] = box[1] * (2.0f / kCell) - 1.0f;
+            part[2] = (flip ? kCell - box[0] : box[2]) * (2.0f / kCell) - 1.0f;
+            part[3] = box[3] * (2.0f / kCell) - 1.0f;
+        }
+        Corners(&sPuffCorners[count * 28], sx, sy, half, x, y, z, size * 0.5f, spin, flip ? u0 + du : u0, v0, flip ? -du : du, dv,
+                cut ? part : NULL);
         sPuffColours[count] = a << 24 | r << 16 | g << 8 | b;
         sLayers[count++] = LayerOf(z);
     }
@@ -648,7 +695,11 @@ void Update(bool smoke)
     memset(sPuffStart, 0, sizeof(sPuffStart));
     if (smoke)
     {
-        BuildPuffs(now);
+#if defined(GTA2_PORT_SDL)
+        BuildPuffs(now, port_PerPixelLighting());
+#else
+        BuildPuffs(now, false);
+#endif
     }
     BuildEmbers(now);
 }

@@ -1220,6 +1220,12 @@ void port_HeatLevel(f32 level)
     gHeatLevel = level;
 }
 
+// Whether lit draws take their light per pixel (FIRE SMOKE trims its particles' quads only then).
+bool port_PerPixelLighting()
+{
+    return gRenderer && gRenderer->Options().mPerPixelLighting;
+}
+
 // FIRE SMOKE's lights (port/src/lights.cpp's SmokeLights), for the particles only: kept at their brightness
 // whatever the DAY-NIGHT CYCLE's fade of the lights, and with a ceiling no world surface is under.
 void port_AddSmokeLight(SLight* pLight)
