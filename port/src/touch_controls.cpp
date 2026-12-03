@@ -17,6 +17,12 @@
 bool port_GameRunning();
 unsigned port_FrameCount();
 int port_TwinStick();
+bool port_FrontendTyping();
+bool port_ChatTyping();
+int port_NetRoundPad();
+#if defined(GTA2_NET_PLAY)
+bool NetMenu_Typing(); // port/net/menu.cpp
+#endif
 SDL_Window* port_MainSDLWindow();
 void port_FrameSize(int* pW, int* pH);
 void port_OnInputEvent(const SDL_Event& e);
@@ -38,7 +44,8 @@ const u32 kA = 1u << SDL_GAMEPAD_BUTTON_SOUTH, kB = 1u << SDL_GAMEPAD_BUTTON_EAS
           kY = 1u << SDL_GAMEPAD_BUTTON_NORTH, kStart = 1u << SDL_GAMEPAD_BUTTON_START,
           kLb = 1u << SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, kRb = 1u << SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER,
           kUp = 1u << SDL_GAMEPAD_BUTTON_DPAD_UP, kDown = 1u << SDL_GAMEPAD_BUTTON_DPAD_DOWN,
-          kLeft = 1u << SDL_GAMEPAD_BUTTON_DPAD_LEFT, kRight = 1u << SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+          kLeft = 1u << SDL_GAMEPAD_BUTTON_DPAD_LEFT, kRight = 1u << SDL_GAMEPAD_BUTTON_DPAD_RIGHT,
+          kBackBit = 1u << SDL_GAMEPAD_BUTTON_BACK;
 const u32 kDpadBits = kUp | kDown | kLeft | kRight;
 
 // The game reads the pad once a step, the menus once a frame, both late on a slow device: a tap lasts at least this
@@ -93,6 +100,8 @@ enum Label
     kLeftLabel,
     kRightLabel,
     kCloseLabel,
+    kScoresLabel,
+    kChatLabel,
     kNumLabels,
 };
 
@@ -100,15 +109,15 @@ enum Label
 const char kLanguageCodes[] = "efgis";
 const char* const kLabels[5][kNumLabels] = {
     {"ATTACK", "JUMP", "ENTER", "GAS", "BRAKE", "FIRE", "HORN", "EXIT", "OK", "BACK", "<", ">", "II", "^",
-     "v", "<", ">", "X"},
+     "v", "<", ">", "X", "SCORES", "CHAT"},
     {"FRAPPER", "SAUTER", "MONTER", "GAZ", "FREIN", "TIRER", "KLAXON", "SORTIR", "OK", "RETOUR", "<", ">",
-     "II", "^", "v", "<", ">", "X"},
+     "II", "^", "v", "<", ">", "X", "SCORES", "CHAT"},
     {"ANGRIFF", "SPRINGEN", "EIN-\nSTEIGEN", "GAS", "BREMSE", "FEUER", "HUPE", "AUS-\nSTEIGEN", "OK",
-     "ZURUECK", "<", ">", "II", "^", "v", "<", ">", "X"},
+     "ZURUECK", "<", ">", "II", "^", "v", "<", ">", "X", "PUNKTE", "CHAT"},
     {"ATTACCA", "SALTA", "SALI", "GAS", "FRENO", "SPARA", "CLACSON", "SCENDI", "OK", "INDIETRO", "<", ">",
-     "II", "^", "v", "<", ">", "X"},
+     "II", "^", "v", "<", ">", "X", "PUNTI", "CHAT"},
     {"ATACAR", "SALTAR", "SUBIR", "GAS", "FRENO", "DISPARAR", "CLAXON", "BAJAR", "OK", "ATRAS", "<", ">",
-     "II", "^", "v", "<", ">", "X"},
+     "II", "^", "v", "<", ">", "X", "PUNTOS", "CHAT"},
 };
 
 // Places from the safe area's right and bottom edges (top, a share of its height, for the pause button), size: in
@@ -123,6 +132,8 @@ struct Button
     f32 mBottom; // < 0: mTop instead
     f32 mTop;
     f32 mSize;
+    bool mNet; // only in a network game's round
+    SDL_Scancode mKey; // pressed as this key instead
 };
 const f32 kPauseTop = 0.21f;
 // Under the HUD's money, hearts and weapon, which grow with HUD SCALE.
@@ -147,6 +158,10 @@ const Button kButtons[] = {
     {kExitLabel, kY, -1, kOnCar, 104, 210, 0, 60},
     // Under the HUD's money, hearts and weapon, which take the top fifth of the right edge at HUD SCALE 100.
     {kPauseLabel, kStart, -1, kInGame, 16, -1, kPauseTop, 56},
+    // A network game's round: SCORES held shows the scoreboard (the pad's Back), CHAT starts a line (F10); left of
+    // the vehicle's EXIT column, which reaches up to the pause button's row on short screens
+    {kScoresLabel, kBackBit, -1, kInGame, 172, -1, kPauseTop, 56, true},
+    {kChatLabel, 0, -1, kInGame, 236, -1, kPauseTop, 56, true, SDL_SCANCODE_F10},
     {kOkLabel, kA, -1, kOnMenu, 18, 22, 0, 84},
     {kBackLabel, kB, -1, kOnMenu, 28, 128, 0, 64},
     {kCloseLabel, kB, -1, kOnMap, 16, 0, 0, 56},
@@ -206,6 +221,7 @@ bool sUsedTouch;
 bool sTouched;
 bool sUsedChecked;
 bool sVisible;
+bool sKeyboard; // the system's on-screen keyboard asked for
 Uint64 sTapAUntil; // a tap on the intro: A held until then, and until sTapAFrame
 unsigned sTapAFrame;
 SDL_Joystick* sPad;
@@ -272,6 +288,23 @@ void ButtonPlace(const Button& b, f32* pX, f32* pY, f32* pR)
     }
 }
 
+// The button is on the screen in this mode.
+bool Active(const Button& b)
+{
+    return (b.mModes & (1u << sMode)) && (!b.mNet || port_NetRoundPad());
+}
+
+// A key's press or release, as the keyboard's.
+void Key(SDL_Scancode scancode, bool down)
+{
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    e.key.scancode = scancode;
+    e.key.down = down;
+    port_OnInputEvent(e);
+}
+
 void DpadPlace(f32* pX, f32* pY, f32* pR)
 {
     const Layout& l = sLayout;
@@ -296,7 +329,8 @@ Mode CurrentMode()
     {
         return kMap;
     }
-    if (!port_GameRunning() || PortPauseMenu::IsOpen())
+    // A network game's results: the d-pad and OK choose the next map
+    if (!port_GameRunning() || PortPauseMenu::IsOpen() || port_NetRoundPad() == 2)
     {
         return kMenu;
     }
@@ -432,6 +466,19 @@ Finger* FindFinger(SDL_FingerID id)
     return NULL;
 }
 
+// No button held, the keys of those that were released.
+void ClearButtons()
+{
+    for (s32 i = 0; i < kNumButtons; i++)
+    {
+        if (sButtons[i].mFingers > 0 && kButtons[i].mKey)
+        {
+            Key(kButtons[i].mKey, false);
+        }
+    }
+    memset(sButtons, 0, sizeof(sButtons));
+}
+
 void ReleaseAll()
 {
     for (Finger& f : sFingers)
@@ -442,7 +489,7 @@ void ReleaseAll()
         }
         f.mKind = kNone;
     }
-    memset(sButtons, 0, sizeof(sButtons));
+    ClearButtons();
     memset(sSticks, 0, sizeof(sSticks));
     sDpadDir = sDpadApplied = 0;
     sDpadQueue.clear();
@@ -519,7 +566,10 @@ void EndFinger(Finger& f)
     switch (f.mKind)
     {
         case kButtonFinger:
-            sButtons[f.mButton].mFingers--;
+            if (--sButtons[f.mButton].mFingers == 0 && kButtons[f.mButton].mKey)
+            {
+                Key(kButtons[f.mButton].mKey, false);
+            }
             break;
         case kMoveStick:
         case kAimStick:
@@ -574,12 +624,16 @@ void StartFinger(const SDL_TouchFingerEvent& t)
             f32 bx, by, r;
             ButtonPlace(kButtons[i], &bx, &by, &r);
             r *= 1.15f; // a finger's slack
-            if ((kButtons[i].mModes & (1u << sMode)) && (x - bx) * (x - bx) + (y - by) * (y - by) <= r * r)
+            if (Active(kButtons[i]) && (x - bx) * (x - bx) + (y - by) * (y - by) <= r * r)
             {
                 f.mKind = kButtonFinger;
                 f.mButton = i;
                 if (sButtons[i].mFingers++ == 0)
                 {
+                    if (kButtons[i].mKey)
+                    {
+                        Key(kButtons[i].mKey, true);
+                    }
                     sButtons[i].mPressedAt = SDL_GetTicks();
                     sButtons[i].mPressedFrame = port_FrameCount();
                     Tick();
@@ -1201,7 +1255,7 @@ bool Event(const SDL_Event& e)
             }
             return true;
         case SDL_EVENT_KEY_DOWN:
-            if (e.key.scancode != SDL_SCANCODE_AC_BACK)
+            if (e.key.scancode != SDL_SCANCODE_AC_BACK && !sKeyboard)
             {
                 SetUsed(false);
             }
@@ -1238,6 +1292,25 @@ void Update()
         sUsedTouch = count > 0;
         gPortSceneOverlay = Draw;
     }
+    // Text typed with touch (a network page's field, a chat line, a player's name): the system's on-screen keyboard
+    bool typing = port_FrontendTyping() || port_ChatTyping();
+#if defined(GTA2_NET_PLAY)
+    typing = typing || NetMenu_Typing();
+#endif
+    typing = typing && sUsedTouch && SDL_HasScreenKeyboardSupport();
+    SDL_Window* pWindow = port_MainSDLWindow();
+    if (typing != sKeyboard && pWindow)
+    {
+        sKeyboard = typing;
+        if (typing)
+        {
+            SDL_StartTextInput(pWindow);
+        }
+        else
+        {
+            SDL_StopTextInput(pWindow);
+        }
+    }
     const s32 setting = PortSettings::TouchControls();
     const bool visible = setting == 1 || (setting == 0 && sUsedTouch);
     const Mode mode = CurrentMode();
@@ -1254,7 +1327,7 @@ void Update()
             }
         }
         const Stick move = sSticks[0];
-        memset(sButtons, 0, sizeof(sButtons));
+        ClearButtons();
         memset(sSticks, 0, sizeof(sSticks));
         if (keepMove)
         {
@@ -1325,6 +1398,28 @@ bool Shown()
     return sVisible;
 }
 
+f32 MenuButtonsLeft()
+{
+    int frameW = 640, frameH = 480;
+    port_FrameSize(&frameW, &frameH);
+    f32 left = static_cast<f32>(frameW);
+    if (!sVisible || sMode != kMenu)
+    {
+        return left;
+    }
+    MakeLayout();
+    for (const Button& b : kButtons)
+    {
+        if (Active(b))
+        {
+            f32 x, y, r;
+            ButtonPlace(b, &x, &y, &r);
+            left = SDL_min(left, x - r);
+        }
+    }
+    return left;
+}
+
 f32 LeftStickTop()
 {
     MakeLayout();
@@ -1350,7 +1445,7 @@ void Draw()
     for (s32 i = 0; i < kNumButtons; i++)
     {
         const Button& b = kButtons[i];
-        if (!(b.mModes & (1u << sMode)))
+        if (!Active(b))
         {
             continue;
         }

@@ -16,4 +16,5 @@ void NetMenu_Cancel();
 const std::string& NetMenu_DefaultName(); // --name, if the command line gave one
 void NetMenu_Install(); // the page's hooks in the frontend (port/net/menu.cpp)
 int NetMenu_Page(); // its frontend page
+bool NetMenu_Typing(); // a field typed into
 void NetMenu_SetStatus(const std::string& status); // the line under its options
