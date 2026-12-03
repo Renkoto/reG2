@@ -74,12 +74,14 @@ s32 HudWidth(s32 width, s32 height)
 }
 
 // The 640 (or 480) wide layout scaled by the HUD scale, and what the safe area has beyond it: what lies
-// in the outer sixths of the layout stays at that edge of the safe area, the rest is centred with it.
+// in the outer sixths of the layout stays at that edge of the safe area, the rest is centred with it. Larger than the
+// screen, its outer thirds stay at the edges: the top right's weapon, ammo and power-ups move as one.
 f32 Offset(f32 pos, f32 layoutSize, s32 screenSize)
 {
     const f32 margin = screenSize * PortSettings::SafeArea();
     const f32 extra = screenSize - 2 * margin - layoutSize * ToF(gViewCamera->mUiScale);
-    return margin + (pos < layoutSize / 6 ? 0.0f : (pos > layoutSize * 5 / 6 ? extra : extra / 2));
+    const f32 edge = extra < 0 ? layoutSize / 3 : layoutSize / 6;
+    return margin + (pos < edge ? 0.0f : (pos > layoutSize - edge ? extra : extra / 2));
 }
 
 bool sCentred;
