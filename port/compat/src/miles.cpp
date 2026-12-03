@@ -885,6 +885,14 @@ DXDEC S32 AILCALL AIL_waveOutOpen(HDIGDRIVER FAR* drvr, LPHWAVEOUT FAR*, S32, LP
     return 0;
 }
 
+void port_PauseAudio(bool pause)
+{
+    if (sDevice)
+    {
+        pause ? SDL_PauseAudioStreamDevice(sDevice) : SDL_ResumeAudioStreamDevice(sDevice);
+    }
+}
+
 void port_MixerStats(PortMixerStats* pOut)
 {
     const bool paused = sDevice && SDL_AudioDevicePaused(SDL_GetAudioStreamDevice(sDevice));

@@ -1,6 +1,9 @@
 package org.reg2;
 
 import android.content.pm.ApplicationInfo;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.ErrnoException;
@@ -68,6 +71,61 @@ public class GameActivity extends SDLActivity {
         WindowManager.LayoutParams params = getWindow().getAttributes();
         params.preferredDisplayModeId = best.getModeId();
         getWindow().setAttributes(params);
+    }
+
+    // The sound's focus while in front: a call or another app's audio takes it, and the game's sound waits
+    // (compat/src/window.cpp, which also pauses a solo game). Ducking for a notification is left to the system.
+    private AudioFocusRequest mAudioFocus;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        requestAudioFocus();
+    }
+
+    // Also back from the shade, where another app's audio may have been started for good (AUDIOFOCUS_LOSS).
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            requestAudioFocus();
+        }
+    }
+
+    private void requestAudioFocus() {
+        if (mAudioFocus == null) {
+            AudioAttributes attributes = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+            mAudioFocus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attributes)
+                    .setOnAudioFocusChangeListener(change -> {
+                        if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                            audioFocus(true);
+                        } else if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                            audioFocus(false);
+                        }
+                    }).build();
+        }
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        audioFocus(audio.requestAudioFocus(mAudioFocus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (mAudioFocus != null) {
+            ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocusRequest(mAudioFocus);
+        }
+    }
+
+    // Registered by the game (compat/src/main.cpp): before it runs, the setup has no sound to pause.
+    private static native void nativeAudioFocus(boolean has);
+
+    private static void audioFocus(boolean has) {
+        try {
+            nativeAudioFocus(has);
+        } catch (UnsatisfiedLinkError e) {
+            // the game isn't loaded yet
+        }
     }
 
     // The game quit, or the player closed the app: the process ends with it, so the next start loads the game afresh.

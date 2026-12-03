@@ -61,6 +61,9 @@ void port_FlushRegistry();
 void port_EnterBackground();
 // The app lost the focus a while but stays in view (Android: the shade, Recents): a solo game paused, the settings written.
 void port_GameAway();
+// Android: the sound's focus lost to a call or another app's audio (GameActivity), and the mixer paused meanwhile.
+bool port_AudioFocusLost();
+void port_PauseAudio(bool pause);
 // The OpenGL ES context was lost while in the background and SDL made a new one: the renderer rebuilt on it.
 void port_RecoverGLContext();
 

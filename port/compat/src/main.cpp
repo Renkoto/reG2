@@ -13,6 +13,8 @@
 #if defined(__ANDROID__)
     // SDLActivity runs SDL_main from libmain.so.
     #include <SDL3/SDL_main.h>
+    #include <atomic>
+    #include <jni.h>
 #endif
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     #include <execinfo.h>
@@ -164,6 +166,39 @@ static bool OnAppEvent(void*, SDL_Event* e)
     }
     return true;
 }
+
+// GameActivity's audio focus, from Java's main thread: lost to a call or another app's audio.
+static std::atomic<bool> sAudioFocusLost;
+
+static void JNICALL AudioFocus(JNIEnv*, jclass, jboolean has)
+{
+    sAudioFocusLost = !has;
+}
+
+bool port_AudioFocusLost()
+{
+    return sAudioFocusLost;
+}
+
+// GameActivity.nativeAudioFocus: SDL loads the game with dlopen, so Java finds the method only once registered here.
+static void RegisterAudioFocus()
+{
+    JNIEnv* pEnv = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (!pEnv || !activity)
+    {
+        return;
+    }
+    jclass activityClass = pEnv->GetObjectClass(activity);
+    const JNINativeMethod method = {"nativeAudioFocus", "(Z)V", reinterpret_cast<void*>(AudioFocus)};
+    if (pEnv->RegisterNatives(activityClass, &method, 1) != JNI_OK)
+    {
+        pEnv->ExceptionClear();
+        SDL_Log("Audio focus: nativeAudioFocus not registered");
+    }
+    pEnv->DeleteLocalRef(activityClass);
+    pEnv->DeleteLocalRef(activity);
+}
 #endif
 
 void port_InstallCrashReport()
@@ -247,6 +282,7 @@ int main(int argc, char** argv)
     port_InitTestInput();
 #if defined(__ANDROID__)
     SDL_AddEventWatch(OnAppEvent, NULL);
+    RegisterAudioFocus();
 #endif
 
     const int result = WinMain(reinterpret_cast<HINSTANCE>(1), NULL, &cmdLine[0], SW_SHOWNORMAL);

@@ -304,6 +304,17 @@ BOOL WINAPI PeekMessageA(MSG* pMsg, HWND, UINT, UINT, UINT flags)
             sFocusLostAt = 0;
             port_GameAway();
         }
+        // The sound gives way to a call or another app's audio, a solo game waiting with it
+        static bool sAudioAway;
+        if (port_AudioFocusLost() != sAudioAway)
+        {
+            sAudioAway = !sAudioAway;
+            port_PauseAudio(sAudioAway);
+            if (sAudioAway)
+            {
+                port_GameAway();
+            }
+        }
 #endif
     }
     if (Queue().empty())
