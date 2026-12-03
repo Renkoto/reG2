@@ -4,6 +4,7 @@
 #include "Game.hpp"
 #include "Ped.hpp"
 #include "Player.hpp"
+#include "char.hpp"
 #include "TextTable.hpp"
 #include "menu.hpp"
 #include "minimap.hpp"
@@ -60,6 +61,8 @@ const Uint64 kDpadRepeatDelayMs = 400;
 const Uint64 kDpadRepeatMs = 180;
 // The aiming stick fires from this far out of its range; nearer, it only turns the player.
 const f32 kFireForce = 0.35f;
+// CLASSIC's walking stick: nearer its centre, it presses nothing.
+const f32 kWalkDeadZone = 0.25f;
 // In density-independent pixels at SIZE 100.
 const f32 kStickRadius = 60.0f;
 // In a vehicle the left stick is a steering bar: its half size and its knob's radius, in dp at SIZE 100.
@@ -340,6 +343,25 @@ Mode CurrentMode()
         return kCar;
     }
     return port_TwinStick() == 1 ? kTwin : kClassic;
+}
+
+// CLASSIC on foot: the stick points where to go on the screen. The ped turns there with LEFT or RIGHT and walks with
+// FORWARD once within 90 degrees, as the keys would: input bits only, so a network game's server sees the same.
+u32 WalkToward(f32 dx, f32 dy)
+{
+    const Player* pPlayer = port_GameRunning() ? gGame_0x40->mLocalPlayer : NULL;
+    const Ped* pPed = pPlayer ? pPlayer->mPlayerPed : NULL;
+    const Char* pChar = pPed ? pPed->mGameObject : NULL;
+    if (!pChar || dx * dx + dy * dy < kWalkDeadZone * kWalkDeadZone)
+    {
+        return 0;
+    }
+    // 1440 to the turn, as TWIN STICK's walk compares them (twin_stick.cpp)
+    s32 err = Fix16::atan2_fixed(Fix16(dy), Fix16(dx)).rValue - pChar->mRotation.rValue;
+    err = err > 720 ? err - 1440 : (err < -720 ? err + 1440 : err);
+    // 20 degrees either way is straight on, as for the bots (port/net/session/bot.cpp): less, a tick's turn overshoots
+    // and LEFT and RIGHT take turns
+    return (err > 80 ? kLeft : (err < -80 ? kRight : 0)) | (err > -360 && err < 360 ? kUp : 0);
 }
 
 void Tick()
@@ -1374,7 +1396,11 @@ void Update()
     }
     for (s32 i = 0; i < 2; i++)
     {
-        if (sSticks[i].mOn)
+        if (i == 0 && sMode == kClassic)
+        {
+            buttons |= sSticks[0].mOn ? WalkToward(sSticks[0].mDx, sSticks[0].mDy) : 0;
+        }
+        else if (sSticks[i].mOn)
         {
             const bool bar = i == 0 && sMode == kCar;
             axes[i * 2] = static_cast<s32>((bar ? SteerAxis(sSticks[i].mSlide) : sSticks[i].mDx) * 32767);
