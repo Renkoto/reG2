@@ -45,7 +45,7 @@ release. Without the signing secrets that job fails, and so does the release. Th
 `https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk` stays valid, and
 Obtainium finds the APK with the filter `reG2-android-arm64-v8a\.apk`.
 
-Before a release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (for 0.8.0, `800.txt`): a few
+Before a release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (for 0.9.0, `900.txt`): a few
 lines that F-Droid and Obtainium show as the release's changes.
 
 ### Signing key (once)
