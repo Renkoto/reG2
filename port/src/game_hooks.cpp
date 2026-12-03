@@ -189,4 +189,16 @@ void port_EnterBackground()
     port_FlushRegistry();
     SDL_Log("In the background: %s, settings written", pPlayer ? "game paused" : "no game");
 }
+
+// A network game goes on while its player looks away, so only a solo game waits.
+void port_GameAway()
+{
+    Player* pPlayer = port_GameRunning() && !gPortNetFrameLoop ? gGame_0x40->mLocalPlayer : NULL;
+    if (pPlayer && !PortPauseMenu::IsOpen())
+    {
+        PortPauseMenu::HandleKey(DIK_ESCAPE, pPlayer);
+        port_FlushRegistry();
+        SDL_Log("Away: game paused, settings written");
+    }
+}
 #endif

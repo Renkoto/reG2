@@ -43,6 +43,9 @@ std::deque<MSG>& Queue()
     return sQueue;
 }
 Window* sMainWindow;
+#if defined(__ANDROID__)
+Uint64 sFocusLostAt; // 0 while focused
+#endif
 bool sFullscreen; // as asked: SDL reports the change later, after a resize event
 int sCursorCount;
 
@@ -78,11 +81,14 @@ void Translate(const SDL_Event& e)
             break;
 #if defined(__ANDROID__)
         // Android gives the focus to its own windows over the game (the notification shade, the first full screen hint):
-        // input only. The game's focus loss would end the intro and release the sound; SDL pauses an app sent away.
+        // input only, as the game's focus loss would end the intro and release the sound. A lasting loss pauses a solo
+        // game below; SDL pauses an app sent away.
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            sFocusLostAt = 0;
             Post(h, WM_ACTIVATE, WA_ACTIVE, 0);
             break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
+            sFocusLostAt = SDL_GetTicks();
             Post(h, WM_ACTIVATE, WA_INACTIVE, 0);
             break;
 #else
@@ -291,6 +297,14 @@ BOOL WINAPI PeekMessageA(MSG* pMsg, HWND, UINT, UINT, UINT flags)
 #endif
             port_UpdatePad();
         }
+#if defined(__ANDROID__)
+        // Away longer than turning the phone over takes (its focus comes back within a few tenths of a second)
+        if (sFocusLostAt && SDL_GetTicks() - sFocusLostAt > 500)
+        {
+            sFocusLostAt = 0;
+            port_GameAway();
+        }
+#endif
     }
     if (Queue().empty())
     {
