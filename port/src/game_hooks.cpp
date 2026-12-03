@@ -33,6 +33,12 @@ bool port_ChatTyping()
     return port_GameRunning() && gGame_0x40->mLocalPlayer && gGame_0x40->mLocalPlayer->mIsChatting;
 }
 
+bool port_InVehicle()
+{
+    const Player* pPlayer = port_GameRunning() ? gGame_0x40->mLocalPlayer : NULL;
+    return pPlayer && pPlayer->mPlayerPed && pPlayer->mPlayerPed->get_car();
+}
+
 int port_NetRoundPad()
 {
     return port_GameRunning() && !port_ChatTyping() ? gPortNetRoundPad : 0;
