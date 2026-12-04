@@ -161,7 +161,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Untested by the maintainers: built and started without game data only. The app is signed ad hoc.
+  # CI only starts it without game data. The app is signed ad hoc.
   # One universal app (arm64 and x86_64) from the Intel runner; the start test runs its x86_64 code.
   macos:
     runs-on: macos-15-intel
