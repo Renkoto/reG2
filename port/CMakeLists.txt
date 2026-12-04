@@ -203,7 +203,11 @@ else()
     else()
         add_executable(gta2 ${gta2_src})
     endif()
-    target_compile_definitions(gta2 PRIVATE GTA2_PORT_SDL GTA2_NET_PLAY)
+    target_compile_definitions(gta2 PRIVATE GTA2_PORT_SDL)
+    # A browser has no UDP sockets: no network play on the web.
+    if(NOT EMSCRIPTEN)
+        target_compile_definitions(gta2 PRIVATE GTA2_NET_PLAY)
+    endif()
     # The git commit, looked up at every build (the network game's join compares it); GTA2_COMMIT where git can't see the
     # source tree (the packages' containers)
     set(GTA2_COMMIT "$ENV{GTA2_COMMIT}" CACHE STRING "The git commit when git can't find it")

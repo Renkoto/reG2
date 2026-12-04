@@ -43,12 +43,12 @@
     <img class="hero-img" src="img/pc_night_street.png" width="1280" height="720" alt="" fetchpriority="high">
     <div class="hero-text">
       <h1 id="title"><span>The definitive</span> <span>edition of GTA2</span></h1>
-      <p class="lede">The original 1999 game, now on Windows, macOS, Linux, the Nintendo 3DS and in your browser. Keep it untouched, or turn on the extras you want: smoother frames, new lighting, day and night, twin stick controls, autosave.</p>
+      <p class="lede">The original 1999 game, now on Windows, macOS, Linux, Android, the Nintendo 3DS and in your browser. Keep it untouched, or turn on the extras you want: smoother frames, new lighting, day and night, twin stick controls, a minimap, autosave. And play online with up to 10 players.</p>
       <ul class="menu" aria-label="Get reG2">
         <li><a class="sel" href="#download">Download</a></li>
         <li><a href="play/">Play in your browser</a></li>
       </ul>
-      <p class="small note">Bring your own copy of GTA2: the <a href="#no-game">free 2004 release</a> works. reG2 is a beta, so expect bugs and please <a href="https://github.com/reG2-project/reG2/issues">report them</a>. No multiplayer yet.</p>
+      <p class="small note">Bring your own copy of GTA2: the <a href="#no-game">free 2004 release</a> works. reG2 is a beta, so expect bugs and please <a href="https://github.com/reG2-project/reG2/issues">report them</a>.</p>
     </div>
   </section>
 
@@ -74,7 +74,7 @@
         <li>It runs at your screen's resolution, and a wide screen shows a bit more on the sides.</li>
         <li>It draws a frame each time your screen refreshes, while the game itself keeps its original speed.</li>
         <li>The settings are in the game: OPTIONS replaces GTA2 Manager, the original's separate settings program, in five pages (GAME, GRAPHICS, DISPLAY, SOUND, CONTROLS). Escape during a game pauses it and opens the same menu, with the original pause screen's numbers under STATISTICS.</li>
-        <li>Every menu works with the mouse, the keyboard or a gamepad.</li>
+        <li>Every menu works with the mouse, the keyboard, a gamepad or touch.</li>
         <li>A few crashes of the original are fixed, among them some the community found (<a href="https://gtamp.com/gta2/">Vike's GTA2 11.44</a> patch).</li>
       </ul>
     </div>
@@ -131,11 +131,35 @@
             <p><strong>Keyboard and mouse:</strong> the second set is ready to use: WASD to move, F to get in and out of cars, left click to shoot, the wheel to change weapon.</p>
             <p><strong>Gamepad:</strong> complete, beyond the original's basic joystick: any pad plugged in, analog driving, every menu, its own button pictures.</p>
             <p><strong>Twin stick</strong> (<span class="path">Controls &rsaquo; Twin stick</span>), in the style of Hotline Miami: move with one stick or WASD, aim with the other or the mouse. Shots go where you aim and the camera leads a little ahead the way you aim; hold Shift (LT on a pad) to look out toward the cursor. The turrets of the fire truck, tank and gun jeep aim the same way.</p>
+            <p><strong>Touch</strong> (Android): a stick and buttons on foot, a steering bar with GAS and BRAKE in vehicles, two sticks with twin stick. They hide while a gamepad or keyboard is used.</p>
           </dd>
         </div>
       </dl>
       <figure class="shot">
         <img src="img/pc_twin_stick.gif" width="640" height="360" alt="Twin stick aiming: the player walks one way and shoots another, toward the mouse cursor." loading="lazy">
+      </figure>
+      <figure class="shot">
+        <img src="img/android_twin_stick.webp" width="1280" height="615" alt="Twin stick by touch on Android: a stick on each side of the screen, around the player." loading="lazy">
+        <figcaption>Twin stick by touch on Android.</figcaption>
+      </figure>
+      <dl class="items">
+        <div>
+          <dt class="caps">Minimap</dt>
+          <dd><span class="path">Display &rsaquo; Minimap</span> (off by default) adds a small map of the streets around you in the bottom left corner, with the gangs' icons, the job's targets and the places you have found. <span class="path">Minimap style</span> picks its look: a police scanner drawn in the HUD's style, or a round radar as in GTA3.</dd>
+        </div>
+      </dl>
+      <figure class="shot duo">
+        <img src="img/pc_minimap_scanner.webp" width="720" height="480" alt="The minimap as a police scanner, in the HUD's style." loading="lazy">
+        <img src="img/pc_minimap_radar.webp" width="720" height="480" alt="The minimap as a round radar." loading="lazy">
+      </figure>
+      <dl class="items">
+        <div>
+          <dt class="caps">City map</dt>
+          <dd>MAP in the pause menu, or M in a game, shows the whole city with its districts and the gangs' territories, and the church where you save. Garages, phones and other places appear on it once you have been near them, and the streets you have yet to visit stay dark. Zoom in, look around and set a waypoint: an arrow then leads you there.</dd>
+        </div>
+      </dl>
+      <figure class="shot">
+        <img src="img/pc_city_map.webp" width="1280" height="720" alt="The map of Residential, partly explored: the districts, the gangs' territories and the church." loading="lazy">
       </figure>
       <dl class="items">
         <div>
@@ -170,7 +194,7 @@
         </div>
         <div>
           <dt class="caps">Frenzy respawn</dt>
-          <dd><span class="path">Game &rsaquo; Frenzy respawn</span>: a failed kill frenzy comes back on the map at once, like a job's phone after a failure: its skull, or for a vehicle frenzy a new vehicle where the first one was parked. A passed frenzy never comes back.</dd>
+          <dd><span class="path">Game &rsaquo; Frenzy respawn</span>: a failed kill frenzy comes back on the map at once, like a job's phone after a failure: its skull at once, or for a vehicle frenzy a new vehicle where the first one was parked, as soon as that spot is clear and out of sight. A passed frenzy never comes back.</dd>
         </div>
         <div>
           <dt class="caps">Load game</dt>
@@ -183,8 +207,12 @@
 
   <section class="sec" aria-labelledby="multi-title">
     <h2 id="multi-title" class="caps">Multiplayer</h2>
-    <div class="body prose">
-      <p>Network play is coming.</p>
+    <div class="body">
+      <p class="prose">The original's network game was peer to peer over DirectPlay, which today's Windows barely supports: every player had to open ports, and the whole game slowed down as soon as one player's connection did. reG2 replaces it with its own netcode, built the modern way: a server runs the game, players join it from the menu, and it plays well even with a high ping. Up to 10 players, with bots to fill in.</p>
+      <figure class="shot">
+        <img src="img/pc_multiplayer.webp" width="1280" height="720" alt="Ten players on Residential." loading="lazy">
+      </figure>
+      <p class="prose">Choose MULTIPLAYER in the start menu to join a server. To host one, see the <a href="https://github.com/reG2-project/reG2/blob/main/port/packaging/server/README.md">dedicated server's guide</a>. Multiplayer needs the downloaded game: a browser can't connect to a server.</p>
     </div>
   </section>
 
@@ -216,6 +244,13 @@
             </td>
           </tr>
           <tr>
+            <th scope="row"><span class="caps"><svg class="icon line" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>Android</span> <span class="small">8.0 or later, arm64</span></th>
+            <td>
+              <p><a class="file" href="https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk">reG2-android-arm64-v8a.apk</a></p>
+              <p class="small">Install the APK and allow installs from that source when asked, or use <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.reG2_project.reG2%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FreG2-project%2FreG2%22%2C%22author%22%3A%22reG2-project%22%2C%22name%22%3A%22reG2%22%7D">Obtainium</a>, which also keeps it up to date.</p>
+            </td>
+          </tr>
+          <tr>
             <th scope="row"><span class="caps"><svg class="icon line" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>Browser</span> <span class="small">A recent Chrome, Edge, Firefox or Safari</span></th>
             <td>
               <p><a class="file" href="play/">Play in your browser</a></p>
@@ -231,7 +266,7 @@
           </tr>
         </tbody>
       </table>
-      <p class="prose">On first start reG2 asks for the game files: it can copy an existing GTA2 install, or install from the free Rockstar Classics installer or the CD. All releases, with their notes, are on the <a href="https://github.com/reG2-project/reG2/releases">releases page</a>.</p>
+      <p class="prose">On first start reG2 asks for the game files: it can copy an existing GTA2 install, or install from the free Rockstar Classics installer or the CD. All releases, with their notes, are on the <a href="https://github.com/reG2-project/reG2/releases">releases page</a>. reG2 is also on <a href="https://recomplauncher.com/game/reg2">RecompLauncher</a>.</p>
 
       <div class="aside" id="no-game">
         <h3 class="caps">No copy of GTA2?</h3>

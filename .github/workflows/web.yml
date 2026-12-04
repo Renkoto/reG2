@@ -23,6 +23,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The last release's version (v0.9.0: 0.9.0); the build id adds the commit.
+      - name: Version
+        run: echo "GTA2_VERSION=$(git describe --tags --abbrev=0 --match 'v[0-9]*' | sed 's/^v//')" >> "$GITHUB_ENV"
 
       - name: Emscripten
         run: |
