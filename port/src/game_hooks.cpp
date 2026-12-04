@@ -7,6 +7,10 @@
 #include "pause_menu.hpp"
 #include "settings.hpp"
 #include "net_hooks.hpp"
+#include <dinput.h>
+#if defined(GTA2_PORT_SDL)
+    #include <SDL3/SDL.h>
+#endif
 
 bool port_GameRunning()
 {
@@ -27,6 +31,12 @@ bool port_FrontendTyping()
 bool port_ChatTyping()
 {
     return port_GameRunning() && gGame_0x40->mLocalPlayer && gGame_0x40->mLocalPlayer->mIsChatting;
+}
+
+bool port_InVehicle()
+{
+    const Player* pPlayer = port_GameRunning() ? gGame_0x40->mLocalPlayer : NULL;
+    return pPlayer && pPlayer->mPlayerPed && pPlayer->mPlayerPed->get_car();
 }
 
 int port_NetRoundPad()
@@ -70,12 +80,14 @@ s32 HudWidth(s32 width, s32 height)
 }
 
 // The 640 (or 480) wide layout scaled by the HUD scale, and what the safe area has beyond it: what lies
-// in the outer sixths of the layout stays at that edge of the safe area, the rest is centred with it.
+// in the outer sixths of the layout stays at that edge of the safe area, the rest is centred with it. Larger than the
+// screen, its outer thirds stay at the edges: the top right's weapon, ammo and power-ups move as one.
 f32 Offset(f32 pos, f32 layoutSize, s32 screenSize)
 {
     const f32 margin = screenSize * PortSettings::SafeArea();
     const f32 extra = screenSize - 2 * margin - layoutSize * ToF(gViewCamera->mUiScale);
-    return margin + (pos < layoutSize / 6 ? 0.0f : (pos > layoutSize * 5 / 6 ? extra : extra / 2));
+    const f32 edge = extra < 0 ? layoutSize / 3 : layoutSize / 6;
+    return margin + (pos < edge ? 0.0f : (pos > layoutSize - edge ? extra : extra / 2));
 }
 
 bool sCentred;
@@ -167,3 +179,32 @@ Fix16 PortViewWidthFactor()
     const s32 width_4_3 = gViewCamera->mScreenPxHeight * 4 / 3;
     return width > width_4_3 && width_4_3 > 0 ? FromF(static_cast<f32>(width) / width_4_3) : Fix16(1);
 }
+
+#if defined(GTA2_PORT_SDL)
+void port_FlushRegistry();
+
+// A phone can end an app in the background without warning: the game waits in the pause menu, and the settings a menu
+// holds back are written.
+void port_EnterBackground()
+{
+    Player* pPlayer = port_GameRunning() ? gGame_0x40->mLocalPlayer : NULL;
+    if (pPlayer && !PortPauseMenu::IsOpen())
+    {
+        PortPauseMenu::HandleKey(DIK_ESCAPE, pPlayer);
+    }
+    port_FlushRegistry();
+    SDL_Log("In the background: %s, settings written", pPlayer ? "game paused" : "no game");
+}
+
+// A network game goes on while its player looks away, so only a solo game waits.
+void port_GameAway()
+{
+    Player* pPlayer = port_GameRunning() && !gPortNetFrameLoop ? gGame_0x40->mLocalPlayer : NULL;
+    if (pPlayer && !PortPauseMenu::IsOpen())
+    {
+        PortPauseMenu::HandleKey(DIK_ESCAPE, pPlayer);
+        port_FlushRegistry();
+        SDL_Log("Away: game paused, settings written");
+    }
+}
+#endif

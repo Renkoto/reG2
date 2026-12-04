@@ -31,6 +31,12 @@ void CentreCityMap();
 void ZoomCityMap(s32 steps);
 // The waypoint at the MAP's middle, moved there, or cleared if it is there; both maps show it until the player reaches it.
 void ToggleCityWaypoint();
+// By touch: the MAP dragged by dx, dy screen pixels, or zoomed by a factor (in above 1) keeping the place at x, y there.
+void PanCityMap(f32 dx, f32 dy);
+void PinchCityMap(f32 factor, f32 x, f32 y);
+// Where the MAP or the minimap was last drawn (left, top, right, bottom); false if the minimap was not, the last frame.
+void CityMapRect(f32* pRect);
+bool MinimapRect(f32* pRect);
 // The map in that screen rectangle with icons at the HUD scale ui, and the input; then DrawCityMarkers draws the
 // districts' names, the pins, phones, targets, waypoint and player over it (in the game's style), and the buttons zoom
 // in, zoom out and back to the player (pButtons: their row's left, top, right, bottom, for touch). True when the right

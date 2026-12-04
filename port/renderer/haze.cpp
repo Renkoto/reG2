@@ -314,7 +314,7 @@ void GLRenderer::DrawHaze(const RHazeParams& params)
     const s32 reach = (s32)ceilf(params.amplitude * px) + 2;
     const s32 c0 = x0 - reach > 0 ? x0 - reach : 0, c1 = x1 + reach < mTargetW ? x1 + reach : mTargetW;
     const s32 r0 = y0 - reach > 0 ? y0 - reach : 0, r1 = y1 + reach < mTargetH ? y1 + reach : mTargetH;
-    const bool ms = mTargetsSamples != 0;
+    const bool ms = mTargetsSamples != 0 && !mImplicitResolve;
     BlitColour(ms ? mMsColour[0] : mFboTex, ms, mHazeTex, c0, r0, c1, r1);
     if (mTargetsShadows)
     {

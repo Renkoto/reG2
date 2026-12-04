@@ -10,7 +10,13 @@
 #include <vector>
 #include "../../net/net_main.hpp"
 #include "../../src/net_hooks.hpp" // gPortCrashHook, gPortServer
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if defined(__ANDROID__)
+    // SDLActivity runs SDL_main from libmain.so.
+    #include <SDL3/SDL_main.h>
+    #include <atomic>
+    #include <jni.h>
+#endif
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     #include <execinfo.h>
     #include <pthread.h>
     #include <signal.h>
@@ -89,8 +95,9 @@ __attribute__((constructor(101))) static void EnterGameFolderAtStart()
 {
     EnterGameFolder(__argc, __argv);
 }
-#elif defined(__EMSCRIPTEN__)
-// Constructors take no arguments in WebAssembly; the page gives the game none.
+#elif defined(__EMSCRIPTEN__) || defined(__ANDROID__)
+// Constructors take no arguments in WebAssembly; the page gives the game none. On Android the library is loaded into
+// the app's process, whose arguments are not the game's.
 __attribute__((constructor(101))) static void EnterGameFolderAtStart()
 {
     EnterGameFolder(0, NULL);
@@ -103,7 +110,7 @@ __attribute__((constructor(101))) static void EnterGameFolderAtStart(int argc, c
 }
 #endif
 
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 static volatile sig_atomic_t sCrashSignal;
 
 // The report isn't all signal-safe (a lock the crash left held, malloc after a heap corruption): if it hangs, the
@@ -148,9 +155,56 @@ static void OnCrash(int sig, siginfo_t* info, void*)
 }
 #endif
 
+#if defined(__ANDROID__)
+// SDL sends the background events from the game's thread, then stops it until the app comes back: the game is paused
+// and its settings written here, before that stop. Called for every event as it is queued.
+static bool OnAppEvent(void*, SDL_Event* e)
+{
+    if (e->type == SDL_EVENT_WILL_ENTER_BACKGROUND)
+    {
+        port_EnterBackground();
+    }
+    return true;
+}
+
+// GameActivity's audio focus, from Java's main thread: lost to a call or another app's audio.
+static std::atomic<bool> sAudioFocusLost;
+
+static void JNICALL AudioFocus(JNIEnv*, jclass, jboolean has)
+{
+    sAudioFocusLost = !has;
+}
+
+bool port_AudioFocusLost()
+{
+    return sAudioFocusLost;
+}
+
+// GameActivity.nativeAudioFocus: SDL loads the game with dlopen, so Java finds the method only once registered here.
+static void RegisterAudioFocus()
+{
+    JNIEnv* pEnv = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+    jobject activity = static_cast<jobject>(SDL_GetAndroidActivity());
+    if (!pEnv || !activity)
+    {
+        return;
+    }
+    jclass activityClass = pEnv->GetObjectClass(activity);
+    const JNINativeMethod method = {"nativeAudioFocus", "(Z)V", reinterpret_cast<void*>(AudioFocus)};
+    if (pEnv->RegisterNatives(activityClass, &method, 1) != JNI_OK)
+    {
+        pEnv->ExceptionClear();
+        SDL_Log("Audio focus: nativeAudioFocus not registered");
+    }
+    pEnv->DeleteLocalRef(activityClass);
+    pEnv->DeleteLocalRef(activity);
+}
+#endif
+
 void port_InstallCrashReport()
 {
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+    // Android writes its own report of a crash (a tombstone, and the backtrace in logcat).
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     void* frame;
     backtrace(&frame, 1); // loads what backtrace needs now, not in the handler
     struct sigaction sa = {};
@@ -201,6 +255,14 @@ int main(int argc, char** argv)
         cmdLine += arg;
     }
 
+#if defined(__ANDROID__)
+    // Touches go to the touch controls, which pass the menus' taps on as the mouse (src/touch_controls.cpp); a mouse
+    // stays a mouse. Back reaches the game as Escape, and the app pauses whatever the game does in the background.
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
     if (port_Headless())
     {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
@@ -218,6 +280,10 @@ int main(int argc, char** argv)
             SDL_GetCurrentVideoDriver());
     port_RegisterRenderer();
     port_InitTestInput();
+#if defined(__ANDROID__)
+    SDL_AddEventWatch(OnAppEvent, NULL);
+    RegisterAudioFocus();
+#endif
 
     const int result = WinMain(reinterpret_cast<HINSTANCE>(1), NULL, &cmdLine[0], SW_SHOWNORMAL);
 #if defined(__EMSCRIPTEN__)

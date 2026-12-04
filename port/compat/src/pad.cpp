@@ -784,8 +784,10 @@ void port_UpdatePad()
     const bool chatting = inGame && port_ChatTyping(); // W, A, S, D and F type: they are no controls' second keys then
     const int twin = inGame && !quitShown ? port_TwinStick() : 0;
     sAccelHeld = CodeDown(11) && (sAccelHeld || port_Driving() || port_EnteringCar());
-    // The vehicle's triggers, unless FORWARD or BACKWARD has a pad input of the player's choice.
-    const bool car = inGame && !quitShown && port_Driving() && port_GetPadBinding(0) == kPadUp && port_GetPadBinding(1) == kPadDown;
+    // The vehicle's triggers, unless FORWARD or BACKWARD has a pad input of the player's choice; how far they and the
+    // stick press only in single player, as a network game's server gets the input bits alone.
+    const bool car = inGame && !quitShown && port_InVehicle() && port_GetPadBinding(0) == kPadUp && port_GetPadBinding(1) == kPadDown;
+    const bool analog = car && port_Driving();
     bool l3Free = true;
     for (int i = 0; i < kNumBindings; i++)
     {
@@ -798,10 +800,14 @@ void port_UpdatePad()
     const Sint16 x = Axis(SDL_GAMEPAD_AXIS_LEFTX);
     const bool steerFull = key(2) || key(3) || Button(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || Button(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
     const float steer = CarAnalog(steerFull, x < 0 ? static_cast<Sint16>(-(x + 1)) : x, kStickDeadZone);
-    sCarForward = CarAnalog(!car || key(0) || Button(SDL_GAMEPAD_BUTTON_DPAD_UP), Axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), kTriggerDeadZone);
-    sCarBackward = CarAnalog(!car || key(1) || Button(SDL_GAMEPAD_BUTTON_DPAD_DOWN), Axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), kTriggerDeadZone);
-    // From three fifths of the wheels' turn: less, a car at town speeds slides sideways without turning.
-    sCarSteer = car && steer < 1.0f ? 0.6f + 0.4f * steer : 1.0f;
+    sCarForward = CarAnalog(!analog || key(0) || Button(SDL_GAMEPAD_BUTTON_DPAD_UP), Axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), kTriggerDeadZone);
+    sCarBackward = CarAnalog(!analog || key(1) || Button(SDL_GAMEPAD_BUTTON_DPAD_DOWN), Axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER), kTriggerDeadZone);
+    // From three fifths of the wheels' turn: less, a car at town speeds slides sideways without turning. A thumb on the
+    // touch controls has no spring to hold a stick part way: from two fifths.
+    SDL_Gamepad* pActive = port_ActivePad();
+    const char* pName = pActive ? SDL_GetGamepadName(pActive) : NULL;
+    const float least = pName && strcmp(pName, "Touch controls") == 0 ? 0.4f : 0.6f;
+    sCarSteer = analog && steer < 1.0f ? least + (1.0f - least) * steer : 1.0f;
     for (int i = 0; i < kNumBindings; i++)
     {
         if (!Presses(i))

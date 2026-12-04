@@ -127,7 +127,7 @@ the game as installed.
   - on foot, a floating stick on the left half walks; on the right ATTACK, JUMP, ENTER and the weapons;
     with TWIN STICK (state bit 16) the right half is a second floating stick that aims and fires while pushed past
     a third of its range (right stick and RT), with JUMP, ENTER and the weapons in a column at the edge;
-  - in a vehicle the left stick steers; GAS and BRAKE (RT, LT), HAND BRAKE, FIRE, HORN (special 1) and EXIT;
+  - in a vehicle the left stick steers; GAS and BRAKE (RT, LT), FIRE, HORN (special 1) and EXIT;
   - PAUSE at the right edge in a game, under the HUD's money, hearts and weapon (the top fifth);
   - in the menus (the frontend, the port's menus, the pause menu), a d-pad at the bottom left, OK and BACK at the
     right edge: the pad's d-pad, A and B, which drive every page as a gamepad does, the player's name included (up

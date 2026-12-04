@@ -20,6 +20,10 @@ DWORD Dik(SDL_Scancode sc)
     switch (sc)
     {
         case SDL_SCANCODE_ESCAPE: return DIK_ESCAPE;
+#if defined(__ANDROID__)
+        // The system's Back gesture or button (SDL_HINT_ANDROID_TRAP_BACK_BUTTON).
+        case SDL_SCANCODE_AC_BACK: return DIK_ESCAPE;
+#endif
         case SDL_SCANCODE_1: return DIK_1;
         case SDL_SCANCODE_2: return DIK_2;
         case SDL_SCANCODE_3: return DIK_3;

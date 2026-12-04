@@ -60,9 +60,15 @@ struct InstallResult
 };
 
 // What the setup reads, for its messages.
+#if defined(__ANDROID__)
+// Android's file dialog picks files only.
+inline constexpr char kSourceKinds[] = "the free installer (GTA2INSTALLER.exe), a .zip of an installed game, or the game's "
+                                       "CD as an .iso";
+#else
 inline constexpr char kSourceKinds[] = "a GTA2 game folder, the game's CD (or a copy of it as a folder), its .iso, "
                                        "the 2004 Rockstar Classics freeware installer (GTA2INSTALLER.exe), "
                                        "or a .zip or .7z of an installed game";
+#endif
 
 // What source (a folder, or a file: InstallShield setup, disc image, archive) holds, from its list
 // of files; of InstallShield cabinets only data1.hdr is extracted.

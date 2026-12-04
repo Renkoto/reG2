@@ -37,6 +37,10 @@ int port_FullscreenModeIndex();
 void port_FullscreenModeSize(int index, int* pW, int* pH, int* pCentiHz);
 void port_SetFullscreenModeIndex(int index);
 #endif
+#if defined(GTA2_PORT_SDL)
+#include <SDL3/SDL.h>
+SDL_Window* port_MainSDLWindow();
+#endif
 
 namespace PortSettings
 {
@@ -62,6 +66,11 @@ const Id kGraphicsSettings[] = {kPreset,
 #if defined(__EMSCRIPTEN__)
 const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea,
                                kMinimap, kMinimapSkin, kMinimapOnly};
+#elif defined(__ANDROID__)
+// Android: always full screen at the display's mode, and no OpenAL for 3D sound.
+const Id kDisplaySettings[] = {kScreenGroup, kVsync, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera,
+                               kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin, kMinimapOnly,
+                               kTouchGroup, kTouchControls, kTouchSize, kTouchOpacity};
 #else
 const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kDisplayMode, kVsync, kFrameLimit, kShowFps,
                                kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin,
@@ -74,7 +83,7 @@ const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kFrameLimit, kShowFps,
 #endif
 const s32 kNumGraphicsSettings = sizeof(kGraphicsSettings) / sizeof(kGraphicsSettings[0]);
 const s32 kNumDisplaySettings = sizeof(kDisplaySettings) / sizeof(kDisplaySettings[0]);
-#if defined(__EMSCRIPTEN__)
+#if defined(__EMSCRIPTEN__) || defined(__ANDROID__)
 const Id kSoundSettings[] = {kSfxVolume, kMusicVolume};
 #else
 const Id kSoundSettings[] = {kSfxVolume, kMusicVolume, k3dSound};
@@ -86,8 +95,8 @@ namespace
 const wchar_t* const kNames[kCount] = {L"SOUND EFFECTS", L"MUSIC", L"3D SOUND", L"TEXT SPEED", L"LANGUAGE",
                                        L"FULL SCREEN", L"BRIGHTNESS", L"LIGHTING", L"EXPLODING SCORES", L"FRAME LIMIT",
                                        L"TRUE COLOUR", L"BLOOM", L"PIXEL LIGHTING", L"CAR HEADLIGHTS",
-                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM"};
-const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD"};
+                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY"};
+const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD", L"TOUCH SCREEN"};
 
 struct Language
 {
@@ -324,6 +333,22 @@ const Translation kTranslations[] = {
     {L"UNLIMITED", NULL, {L"ILLIMITE", L"UNBEGRENZT", L"ILLIMITATO", L"ILIMITADO"}},
     {L"HUD SCALE", NULL, {L"TAILLE HUD", L"HUD-GRÖSSE", L"SCALA HUD", L"ESCALA HUD"}},
     {L"SAFE AREA", NULL, {L"MARGE ECRAN", L"BILDRAND", L"MARGINE SCHERMO", L"MARGEN PANTALLA"}},
+    {L"TOUCH SCREEN", NULL, {L"ECRAN TACTILE", L"TOUCHSCREEN", L"SCHERMO TATTILE", L"PANTALLA TÁCTIL"}},
+    {L"TOUCH CONTROLS", NULL, {L"COMMANDES TACTILES", L"TOUCH-STEUERUNG", L"COMANDI TATTILI", L"CONTROLES TÁCTILES"}},
+    {L"SIZE", NULL, {L"TAILLE", L"GRÖSSE", L"DIMENSIONE", L"TAMAÑO"}},
+    {L"OPACITY", NULL, {L"OPACITE", L"DECKKRAFT", L"OPACITÀ", L"OPACIDAD"}},
+    {L"AUTO", NULL, {L"AUTO", L"AUTO", L"AUTO", L"AUTO"}},
+    {L"SHOWN WHILE YOU PLAY BY TOUCH, HIDDEN WHILE A GAMEPAD OR KEYBOARD IS USED", NULL,
+     {L"AFFICHEES QUAND VOUS JOUEZ AU DOIGT, CACHEES AVEC UNE MANETTE OU UN CLAVIER",
+      L"SICHTBAR BEIM SPIEL PER TOUCH, VERSTECKT MIT GAMEPAD ODER TASTATUR",
+      L"VISIBILI SE GIOCHI AL TOCCO, NASCOSTI CON UN GAMEPAD O UNA TASTIERA",
+      L"VISIBLES AL JUGAR CON EL DEDO, OCULTOS CON UN MANDO O UN TECLADO"}},
+    {L"THE TOUCH CONTROLS' SIZE, IN PERCENT", NULL,
+     {L"TAILLE DES COMMANDES TACTILES, EN POURCENT", L"GRÖSSE DER TOUCH-STEUERUNG IN PROZENT",
+      L"DIMENSIONE DEI COMANDI TATTILI, IN PERCENTUALE", L"TAMAÑO DE LOS CONTROLES TÁCTILES, EN PORCENTAJE"}},
+    {L"HOW SOLID THE TOUCH CONTROLS ARE DRAWN, IN PERCENT", NULL,
+     {L"OPACITE DES COMMANDES TACTILES, EN POURCENT", L"DECKKRAFT DER TOUCH-STEUERUNG IN PROZENT",
+      L"OPACITÀ DEI COMANDI TATTILI, IN PERCENTUALE", L"OPACIDAD DE LOS CONTROLES TÁCTILES, EN PORCENTAJE"}},
     {L"DISPLAY MODE", NULL, {L"MODE VIDEO", L"BILDSCHIRMMODUS", L"MODALITÀ VIDEO", L"MODO DE VÍDEO"}},
     {L"DESKTOP", NULL, {L"BUREAU", L"DESKTOP", L"DESKTOP", L"ESCRITORIO"}},
     {L"BLOOM", NULL, {L"FLOU LUMINEUX", L"BLOOM", L"BLOOM", L"RESPLANDOR"}},
@@ -449,6 +474,9 @@ const Translation kTranslations[] = {
     {L"RIGHT STICK - ZOOM", NULL, {L"STICK DROIT - ZOOM", L"RECHTER STICK - ZOOM", L"LEVETTA DESTRA - ZOOM", L"STICK DERECHO - ZOOM"}},
     {L"A - WAYPOINT", NULL, {L"A - POINT DE PASSAGE", L"A - WEGPUNKT", L"A - PUNTO DI PASSAGGIO", L"A - PUNTO DE RUTA"}},
     {L"X - BACK TO YOU", NULL, {L"X - REVENIR A VOUS", L"X - ZURÜCK ZU IHNEN", L"X - TORNA A TE", L"X - VOLVER A TI"}},
+    {L"DRAG - MOVE", NULL, {L"GLISSER - DEPLACER", L"ZIEHEN - BEWEGEN", L"TRASCINA - SPOSTA", L"ARRASTRAR - MOVER"}},
+    {L"PINCH - ZOOM", NULL, {L"PINCER - ZOOM", L"ZWEI FINGER - ZOOM", L"PIZZICA - ZOOM", L"PELLIZCAR - ZOOM"}},
+    {L"TAP - WAYPOINT", NULL, {L"TOUCHER - POINT DE PASSAGE", L"TIPPEN - WEGPUNKT", L"TOCCA - PUNTO DI PASSAGGIO", L"TOCAR - PUNTO DE RUTA"}},
     {L"MINIMAP ONLY", NULL, {L"MINI-CARTE SEULE", L"NUR MINIKARTE", L"SOLO MINIMAPPA", L"SOLO MINIMAPA"}},
     {L"THE GAME'S ARROWS HIDDEN: PHONES AND TARGETS ON THE MINIMAP ONLY", NULL,
      {L"FLECHES DU JEU CACHEES : TELEPHONES ET CIBLES SUR LA MINI-CARTE SEULE",
@@ -579,6 +607,12 @@ const char* ScreenName(Id id)
             return "hud_scale";
         case kSafeArea:
             return "hud_margin";
+        case kTouchControls:
+            return "touch_controls";
+        case kTouchSize:
+            return "touch_size";
+        case kTouchOpacity:
+            return "touch_opacity";
         case kLightEffects:
             return "light_effects";
         case kTextureFilter:
@@ -640,6 +674,10 @@ const char* ScreenName(Id id)
 s32 PresetDefault(Id id);
 #endif
 
+#if defined(GTA2_PORT_SDL)
+s32 DefaultHudScale();
+#endif
+
 // The game's own settings are on by default; the port's graphics additions off.
 s32 ScreenDefault(Id id)
 {
@@ -654,9 +692,19 @@ s32 ScreenDefault(Id id)
     {
         return 60;
     }
+#if defined(GTA2_PORT_SDL)
     if (id == kHudScale)
     {
+        return DefaultHudScale();
+    }
+#endif
+    if (id == kHudScale || id == kTouchSize)
+    {
         return 100;
+    }
+    if (id == kTouchOpacity)
+    {
+        return 60;
     }
     if (id == kDayLength)
     {
@@ -755,7 +803,37 @@ s32 CarCamera()
 // HUD SCALE in percent, by steps of 10; SAFE AREA in percent. Cached: each HUD element reads them.
 const s32 kMinHudScale = 50;
 const s32 kMaxHudScale = 150;
+
+#if defined(GTA2_PORT_SDL)
+// A screen under 600 dp high (a phone's) gets a HUD larger by what it lacks, up to the most. From the display's mode and
+// content scale: the window's display scale depends on its asking for high pixel density.
+s32 DefaultHudScale()
+{
+    static s32 sDefault = -1;
+    if (sDefault < 0)
+    {
+        SDL_Window* pWindow = port_MainSDLWindow();
+        const SDL_DisplayID display = pWindow ? SDL_GetDisplayForWindow(pWindow) : SDL_GetPrimaryDisplay();
+        const SDL_DisplayMode* pMode = display ? SDL_GetCurrentDisplayMode(display) : NULL;
+        const f32 scale = display ? SDL_GetDisplayContentScale(display) : 0.0f;
+        const s32 side = pMode ? SDL_min(pMode->w, pMode->h) : 0;
+        if (scale <= 0 || side <= 0)
+        {
+            return 100;
+        }
+        const f32 heightDp = side / scale;
+        sDefault = Clamp(static_cast<s32>(60000.0f / heightDp) / 10 * 10, 100, kMaxHudScale);
+        SDL_Log("HUD SCALE %d by default: the screen %.0f dp high (%d at a content scale of %.2f)", sDefault, heightDp, side, scale);
+    }
+    return sDefault;
+}
+#endif
 const s32 kMaxSafeArea = 10;
+const s32 kMinTouchSize = 50;
+const s32 kMaxTouchSize = 200;
+const s32 kMinTouchOpacity = 10;
+const s32 kMaxTouchOpacity = 100;
+const wchar_t* const kTouchModes[] = {L"AUTO", L"ON", L"OFF"};
 s32 sHudScale = -1;
 s32 sSafeArea = -1;
 s32 sTwinStick = -1;
@@ -837,8 +915,14 @@ struct PresetValue
     Id mId;
     s32 mValue[2];
 };
+// Phones and the web: ENHANCED without anti-aliasing, 4x cost 2 ms a frame on an Adreno 630.
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+const s32 kEnhancedMsaa = 0;
+#else
+const s32 kEnhancedMsaa = 4;
+#endif
 const PresetValue kPresetValues[] = {{kTrueColour, {0, 1}},   {kBloom, {0, 2}},        {kPerPixelLighting, {0, 1}},
-                                     {kTextureFilter, {0, 2}}, {kAntiAliasing, {0, 4}}, {kShadows, {0, 1}},
+                                     {kTextureFilter, {0, 2}}, {kAntiAliasing, {0, kEnhancedMsaa}}, {kShadows, {0, 1}},
                                      {kHeadlights, {0, 1}},    {kLightEffects, {0, 1}}, {kAmbientOcclusion, {0, 1}},
                                      {kFireEffects, {0, 1}}};
 const s32 kNumPresetValues = sizeof(kPresetValues) / sizeof(kPresetValues[0]);
@@ -869,7 +953,7 @@ bool OtherPresetValuesEnhanced()
 {
     for (s32 i = 0; i < kNumPresetValues; i++)
     {
-        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kBloom && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
+        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
         {
             return false;
         }
@@ -1000,6 +1084,21 @@ const wchar_t* Name(Id id)
 f32 HudScale()
 {
     return HudScalePercent() / 100.0f;
+}
+
+s32 TouchControls()
+{
+    return Clamp(Screen(kTouchControls), 0, 2);
+}
+
+f32 TouchSize()
+{
+    return Clamp(Screen(kTouchSize), kMinTouchSize, kMaxTouchSize) / 10 * 10 / 100.0f;
+}
+
+f32 TouchOpacity()
+{
+    return Clamp(Screen(kTouchOpacity), kMinTouchOpacity, kMaxTouchOpacity) / 10 * 10 / 100.0f;
 }
 
 f32 SafeArea()
@@ -1158,6 +1257,12 @@ const wchar_t* Help(Id id)
                                   : L"FRAMES BETWEEN THE GAME'S 30 STEPS A SECOND, INTERPOLATED";
         case kSafeArea:
             return L"THE HUD'S DISTANCE FROM THE SCREEN'S EDGES, IN PERCENT";
+        case kTouchControls:
+            return TouchControls() == 0 ? L"SHOWN WHILE YOU PLAY BY TOUCH, HIDDEN WHILE A GAMEPAD OR KEYBOARD IS USED" : NULL;
+        case kTouchSize:
+            return L"THE TOUCH CONTROLS' SIZE, IN PERCENT";
+        case kTouchOpacity:
+            return L"HOW SOLID THE TOUCH CONTROLS ARE DRAWN, IN PERCENT";
         case kControls:
             return TwinStick() ? L"ON FOOT: WALK, AND AIM WITH THE MOUSE OR RIGHT STICK"
                                : L"ON FOOT: THE ORIGINAL'S TANK CONTROLS";
@@ -1313,6 +1418,16 @@ bool Range(Id id, s32* pMin, s32* pMax, s32* pValue)
             *pMax = kMaxSafeArea;
             *pValue = SafeAreaPercent();
             return true;
+        case kTouchSize:
+            *pMin = kMinTouchSize / 10;
+            *pMax = kMaxTouchSize / 10;
+            *pValue = Clamp(Screen(id), kMinTouchSize, kMaxTouchSize) / 10;
+            return true;
+        case kTouchOpacity:
+            *pMin = kMinTouchOpacity / 10;
+            *pMax = kMaxTouchOpacity / 10;
+            *pValue = Clamp(Screen(id), kMinTouchOpacity, kMaxTouchOpacity) / 10;
+            return true;
         case kDayLength:
             *pMin = kMinDayLength;
             *pMax = kMaxDayLength;
@@ -1425,6 +1540,14 @@ void Value(Id id, wchar_t* pOut)
             break;
         case kMinimapSkin:
             wcscpy(pOut, Translate(kMinimapSkins[MinimapSkin()]));
+            break;
+        case kTouchControls:
+            wcscpy(pOut, Translate(kTouchModes[TouchControls()]));
+            break;
+        case kTouchSize:
+        case kTouchOpacity:
+            swprintf(pOut, L"%d", Clamp(Screen(id), id == kTouchSize ? kMinTouchSize : kMinTouchOpacity,
+                                        id == kTouchSize ? kMaxTouchSize : kMaxTouchOpacity) / 10 * 10);
             break;
         case kControls:
             wcscpy(pOut, Translate(TwinStick() ? L"TWIN STICK" : L"CLASSIC"));
@@ -1696,6 +1819,18 @@ void Change(Id id, s32 delta)
             sSafeArea = Clamp(SafeAreaPercent() + delta, 0, kMaxSafeArea);
             gRegistry.Set_Screen_Setting(ScreenName(id), sSafeArea);
             RefreshHud();
+            break;
+        case kTouchControls:
+            gRegistry.Set_Screen_Setting(ScreenName(id), Wrap(TouchControls() + delta, 3));
+            break;
+        case kTouchSize:
+            gRegistry.Set_Screen_Setting(ScreenName(id), Clamp(Clamp(Screen(id), kMinTouchSize, kMaxTouchSize) / 10 * 10 + delta * 10,
+                                                               kMinTouchSize, kMaxTouchSize));
+            break;
+        case kTouchOpacity:
+            gRegistry.Set_Screen_Setting(ScreenName(id),
+                                         Clamp(Clamp(Screen(id), kMinTouchOpacity, kMaxTouchOpacity) / 10 * 10 + delta * 10,
+                                               kMinTouchOpacity, kMaxTouchOpacity));
             break;
         case kControls:
             sTwinStick = !TwinStick();

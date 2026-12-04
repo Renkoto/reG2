@@ -55,6 +55,17 @@ bool port_NoMessageBox();
 
 // The registry (registry.cpp): a count that changes with every value written or deleted, for readers that cache values.
 unsigned port_RegistryGeneration();
+// Writes the changes a menu holds back now, as when the app goes to the background and may be ended there.
+void port_FlushRegistry();
+// The app went to the background (Android): the game paused and the settings written.
+void port_EnterBackground();
+// The app lost the focus a while but stays in view (Android: the shade, Recents): a solo game paused, the settings written.
+void port_GameAway();
+// Android: the sound's focus lost to a call or another app's audio (GameActivity), and the mixer paused meanwhile.
+bool port_AudioFocusLost();
+void port_PauseAudio(bool pause);
+// The OpenGL ES context was lost while in the background and SDL made a new one: the renderer rebuilt on it.
+void port_RecoverGLContext();
 
 // Scripted key presses and exit (GTA2_INPUT, GTA2_EXIT_AT), checked as the message loop pumps.
 void port_InitTestInput();
@@ -164,6 +175,8 @@ bool port_ControlHeld(int control);
 bool port_TwinStickAims();
 // The local player with the controls on, in a vehicle, in either CONTROLS style.
 bool port_Driving();
+// The local player in a vehicle, in any game (port_Driving: single player only).
+bool port_InVehicle();
 // The local player on his way into a vehicle (walking to it or getting in).
 bool port_EnteringCar();
 // The player's vehicle: how far RT, LT and the stick press FORWARD, BACKWARD and the steering, 0 to 1, 1 for

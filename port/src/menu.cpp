@@ -14,6 +14,9 @@
 #include <string.h>
 #include <time.h>
 #include <vector>
+#if defined(__ANDROID__)
+    #include "touch_controls.hpp"
+#endif
 
 // No std::wstring: with -fshort-wchar its traits would call the C library's 4-byte wide functions.
 
@@ -1302,6 +1305,16 @@ struct Hint
     const wchar_t* mLabel;
 };
 
+// The touch controls' OK and BACK named in the hints while they are shown.
+bool TouchHints()
+{
+#if defined(__ANDROID__)
+    return PortTouch::Shown();
+#else
+    return false;
+#endif
+}
+
 // The hint at x if drawn; its width.
 f32 HintAt(const Hint& hint, f32 x, f32 y, bool draw)
 {
@@ -1350,6 +1363,7 @@ void DrawHints(f32 y)
     using PortPrompts::kNoGlyph;
     const bool resume = port_GameRunning() && sPage == kMainPage;
     const bool pad = PadMode();
+    const bool touch = TouchHints();
     // LOAD GAME's other keys for the city: Q and E where they are on this keyboard.
     wchar_t cityKeys[8] = L"Q E";
     PortPrompts::Glyph cityGlyphs[2] = {kNoGlyph, kNoGlyph};
@@ -1364,8 +1378,9 @@ void DrawHints(f32 y)
     }
 #endif
     const Hint kNavigate[] = {
-        {{pad ? PortPrompts::kPadSouth : PortPrompts::kKeyEnter, kNoGlyph}, L"ENTER", L"SELECT"},
-        {{pad ? PortPrompts::kPadEast : PortPrompts::kKeyEscape, kNoGlyph}, L"ESC", resume ? L"RESUME" : L"BACK"},
+        {{touch ? kNoGlyph : (pad ? PortPrompts::kPadSouth : PortPrompts::kKeyEnter), kNoGlyph}, touch ? L"OK" : L"ENTER", L"SELECT"},
+        {{touch ? kNoGlyph : (pad ? PortPrompts::kPadEast : PortPrompts::kKeyEscape), kNoGlyph}, touch ? L"BACK" : L"ESC",
+         resume ? L"RESUME" : (touch ? L"" : L"BACK")},
         {{pad ? PortPrompts::kPadLeftShoulder : cityGlyphs[0], pad ? PortPrompts::kPadRightShoulder : cityGlyphs[1]}, cityKeys, L"CITY"}};
     // Capture: B cancels on the keyboard columns, Back on the pad column (B can be bound there); Delete
     // clears a second key or a pad input.
@@ -1374,7 +1389,7 @@ void DrawHints(f32 y)
     const Hint kCapture[] = {{{cancel, kNoGlyph}, pad && padColumn ? L"BACK" : L"ESC", L"CANCEL"},
                              {{PortPrompts::kKeyDelete, kNoGlyph}, L"DEL", L"CLEAR"}};
     const bool capturing = sCapturing >= 0;
-    const s32 count = capturing && sColumn == kKeyColumn ? 1 : (!capturing && sPage == kSavesPage ? 3 : 2);
+    const s32 count = capturing && sColumn == kKeyColumn ? 1 : (!capturing && sPage == kSavesPage && !touch ? 3 : 2);
     DrawHintRow(capturing ? kCapture : kNavigate, count, y);
 }
 
@@ -2075,8 +2090,11 @@ void DrawChoiceHints()
     sLeft = 0;
     sTop = 0;
     const bool pad = PadMode();
-    const Hint kHints[] = {{{pad ? PortPrompts::kPadSouth : PortPrompts::kKeyEnter, kNoGlyph}, L"ENTER", L"SELECT"},
-                           {{pad ? PortPrompts::kPadEast : PortPrompts::kKeyEscape, kNoGlyph}, L"ESC", L"BACK"}};
+    const bool touch = TouchHints();
+    const Hint kHints[] = {
+        {{touch ? kNoGlyph : (pad ? PortPrompts::kPadSouth : PortPrompts::kKeyEnter), kNoGlyph}, touch ? L"OK" : L"ENTER", L"SELECT"},
+        {{touch ? kNoGlyph : (pad ? PortPrompts::kPadEast : PortPrompts::kKeyEscape), kNoGlyph}, touch ? L"BACK" : L"ESC",
+         touch ? L"" : L"BACK"}};
     DrawHintRow(kHints, 2, kHintsY);
 }
 

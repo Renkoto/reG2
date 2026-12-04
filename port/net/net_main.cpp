@@ -18,7 +18,7 @@
 #if defined(_WIN32)
     #include <windows.h>
 #else
-    #if !defined(__EMSCRIPTEN__)
+    #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) // bionic: backtrace() from API level 33
         #include <execinfo.h>
     #endif
     #include <pthread.h>
@@ -72,7 +72,7 @@ pthread_t gMainThread;
 
 void OnBacktraceSignal(int)
 {
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     void* frames[64];
     backtrace_symbols_fd(frames, backtrace(frames, 64), 2);
 #endif
@@ -150,7 +150,7 @@ void WatchExits()
     atexit(NoteExit);
 #if !defined(_WIN32)
     gMainThread = pthread_self();
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     void* frame;
     backtrace(&frame, 1); // loads what backtrace needs now, not in the handler
 #endif

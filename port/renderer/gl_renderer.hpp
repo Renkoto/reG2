@@ -7,6 +7,11 @@
 #include "gl_funcs.hpp"
 #include "renderer.hpp"
 #include <vector>
+#if defined(__ANDROID__)
+    #include <unordered_set>
+    // Android can lose the OpenGL context in the background: the textures are kept to upload again (RestoreTextures).
+    #define GTA2GL_KEEP_TEXTURES 1
+#endif
 
 struct RTexture
 {
@@ -14,6 +19,10 @@ struct RTexture
     s32 mWidth;
     s32 mHeight;
     s32 mLevels; // mip levels uploaded, 1 for the base level only
+#if defined(GTA2GL_KEEP_TEXTURES)
+    std::vector<u32> mCopy; // the last upload
+    RMipmaps mMipmaps;
+#endif
 };
 
 class GLRenderer : public IRenderer
@@ -25,6 +34,8 @@ class GLRenderer : public IRenderer
     // Loader comes from the platform context, which must be current.
     bool Init(GLFuncs::Loader loader, const char** ppError);
     void Shutdown();
+    // After Init on a new context: the live textures uploaded again (Android only, a no-op elsewhere).
+    void RestoreTextures();
 
     void SetLogicalSize(s32 width, s32 height);
     // Menus: magnified textures with transparency get smooth edges (SmoothSample in the shaders).
@@ -67,6 +78,12 @@ class GLRenderer : public IRenderer
     void SetOptions(const RenderOptions& options);
     // The most samples per pixel the render target can have (MSAA).
     s32 MaxSamples() const { return mMaxSamples; }
+    // The lights the enhanced scene program takes (256 at most); 0 if it could not be built, the original's
+    // rendering then, and why.
+    s32 MaxLights() const { return mMaxLights; }
+    const char* LightsError() const { return mLightsError; }
+    // MSAA resolved in the GPU's tile memory (EXT_multisampled_render_to_texture), not by a blit.
+    bool MsaaInTileMemory() const { return mFramebufferTexture2DMultisample != NULL; }
 
     // IRenderer
     RTexture* CreateTexture();
@@ -135,6 +152,11 @@ class GLRenderer : public IRenderer
     GLuint mMsColour[3];
     GLuint mBlitFbo[2]; // read and draw, for BlitColour
     s32 mTargetsSamples; // 0 without MSAA
+    // The scene textures themselves attached multisampled (EXT_multisampled_render_to_texture), resolved by the GPU
+    // as they are read: mMsColour unused.
+    bool mImplicitResolve = false;
+    typedef void (APIENTRY* PFNFRAMEBUFFERTEXTURE2DMULTISAMPLE)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei);
+    PFNFRAMEBUFFERTEXTURE2DMULTISAMPLE mFramebufferTexture2DMultisample = NULL;
     s32 mMaxSamples;
 
     // Scene programs: 0 faithful, 1 enhanced (bloom output, per pixel lighting).
@@ -145,7 +167,19 @@ class GLRenderer : public IRenderer
     };
     SceneProgram mScene[2];
     int mActiveScene;
-    GLuint mProgram; // enhanced scene program
+    GLuint mProgram; // enhanced scene program, 0 if none could be built
+    GLuint CompileSceneProgram();
+    // The lights binned in a grid over their extent, for the per pixel lighting (kSceneFS's LightSum).
+    void CreateLightGrid();
+    void BinLights(const RLight* pLights, s32 count);
+    GLuint mLightCellTex = 0;
+    GLuint mLightIndexTex = 0;
+    GLint mUniLightGrid = -1;
+    f32 mLightGrid[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    std::vector<u32> mLightCells;
+    std::vector<u8> mLightIndices;
+    s32 mMaxLights = 0;
+    const char* mLightsError = "";
     GLuint mPresentProgram;
     GLint mUniGamma;
     GLint mUniFlipY;
@@ -164,6 +198,9 @@ class GLRenderer : public IRenderer
     GLuint mSamplerMip;
     f32 mMaxAnisotropy; // 1 without EXT_texture_filter_anisotropic
     std::vector<u32> mMipBuffer;
+#if defined(GTA2GL_KEEP_TEXTURES)
+    std::unordered_set<RTexture*> mTextures;
+#endif
     GLuint mWhiteTex;
     GLuint mSurfaceTex;
     s32 mSurfaceW;

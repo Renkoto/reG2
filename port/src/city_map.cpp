@@ -35,6 +35,7 @@ namespace
 {
 // The view: its middle in blocks, the blocks across its height, opened fitted to the land.
 f32 sCityX, sCityY;
+f32 sCityRect[4];
 f32 sCityAcross;
 bool sCityFit;
 const f32 kCityMinAcross = 20.0f;
@@ -430,6 +431,31 @@ void ZoomCityMap(s32 steps)
 #endif
 }
 
+void PanCityMap(f32 dx, f32 dy)
+{
+    const f32 height = sCityRect[3] - sCityRect[1];
+    if (height > 0)
+    {
+        sCityX -= dx * sCityAcross / height;
+        sCityY -= dy * sCityAcross / height;
+    }
+}
+
+void PinchCityMap(f32 factor, f32 x, f32 y)
+{
+    const f32 height = sCityRect[3] - sCityRect[1];
+    if (height > 0 && factor > 0)
+    {
+        ZoomCity(logf(factor) / logf(kCityZoomStep), x - (sCityRect[0] + sCityRect[2]) / 2, y - (sCityRect[1] + sCityRect[3]) / 2,
+                 height);
+    }
+}
+
+void CityMapRect(f32* pRect)
+{
+    memcpy(pRect, sCityRect, sizeof(sCityRect));
+}
+
 void ToggleCityWaypoint()
 {
 #if defined(GTA2_PORT_SDL)
@@ -451,6 +477,7 @@ bool DrawCityBase(f32 left, f32 top, f32 right, f32 bottom, f32 ui, const f32* p
     }
     const f32 width = right - left, height = bottom - top;
     memcpy(sCityButtons, pButtons, sizeof(sCityButtons));
+    sCityRect[0] = left, sCityRect[1] = top, sCityRect[2] = right, sCityRect[3] = bottom;
     // The whole city fits in the page at the furthest zoom, whatever its shape.
     sCityMaxAcross = kMapBlocks * 1.05f * fmaxf(1.0f, height / width);
     if (sCityFit)

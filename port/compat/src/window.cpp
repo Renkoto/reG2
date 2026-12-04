@@ -10,8 +10,12 @@
 #include <string.h>
 #include <string>
 #include "port_platform.hpp"
+#include "../../renderer/gl_context.hpp"
 #include "../../setup/setup.hpp"
 #include "../../src/net_hooks.hpp" // gPortIdleHook, gPortServer
+#if defined(__ANDROID__)
+    #include "../../src/touch_controls.hpp"
+#endif
 
 namespace
 {
@@ -39,6 +43,9 @@ std::deque<MSG>& Queue()
     return sQueue;
 }
 Window* sMainWindow;
+#if defined(__ANDROID__)
+Uint64 sFocusLostAt; // 0 while focused
+#endif
 bool sFullscreen; // as asked: SDL reports the change later, after a resize event
 int sCursorCount;
 
@@ -72,6 +79,19 @@ void Translate(const SDL_Event& e)
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             Post(h, WM_CLOSE, 0, 0);
             break;
+#if defined(__ANDROID__)
+        // Android gives the focus to its own windows over the game (the notification shade, the first full screen hint):
+        // input only, as the game's focus loss would end the intro and release the sound. A lasting loss pauses a solo
+        // game below; SDL pauses an app sent away.
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+            sFocusLostAt = 0;
+            Post(h, WM_ACTIVATE, WA_ACTIVE, 0);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            sFocusLostAt = SDL_GetTicks();
+            Post(h, WM_ACTIVATE, WA_INACTIVE, 0);
+            break;
+#else
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
             Post(h, WM_ACTIVATEAPP, TRUE, 0);
             Post(h, WM_ACTIVATE, WA_ACTIVE, 0);
@@ -82,6 +102,7 @@ void Translate(const SDL_Event& e)
             Post(h, WM_KILLFOCUS, 0, 0);
             Post(h, WM_ACTIVATEAPP, FALSE, 0);
             break;
+#endif
         case SDL_EVENT_WINDOW_RESIZED:
             if (!sFullscreen && !(SDL_GetWindowFlags(sMainWindow->mSdl) & SDL_WINDOW_FULLSCREEN))
             {
@@ -98,6 +119,12 @@ void Translate(const SDL_Event& e)
             break;
         case SDL_EVENT_WINDOW_RESTORED:
             Post(h, WM_SIZE, SIZE_RESTORED, MAKELPARAM(sMainWindow->mW, sMainWindow->mH));
+            break;
+        case SDL_EVENT_RENDER_DEVICE_RESET:
+            port_RecoverGLContext();
+            break;
+        case SDL_EVENT_LOW_MEMORY:
+            SDL_Log("The system is low on memory");
             break;
         case SDL_EVENT_KEY_DOWN:
             // Alt+Enter: the game's full screen toggle, a WM_SYSKEYDOWN with the context bit.
@@ -132,6 +159,9 @@ void port_SetFullscreen(HWND h, bool fullscreen)
 #if defined(__EMSCRIPTEN__)
     // The page owns full screen (web/site/app.js): its button, F11 and Alt+Enter.
     return;
+#elif defined(__ANDROID__)
+    // Always full screen, the system bars hidden: there is no window to go back to.
+    fullscreen = true;
 #endif
     if (h)
     {
@@ -165,11 +195,17 @@ HWND WINAPI CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD
 #if defined(__EMSCRIPTEN__)
     // The canvas at the page's chosen pixel ratio (web/site/app.js sets devicePixelRatio).
     const SDL_WindowFlags density = SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#elif defined(__ANDROID__)
+    const SDL_WindowFlags density = SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN;
 #else
     const SDL_WindowFlags density = 0;
 #endif
     const SDL_WindowFlags flags =
         port_Headless() ? SDL_WINDOW_HIDDEN : SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | density;
+    if (!port_Headless())
+    {
+        SetGLWindowAttributes();
+    }
     SDL_Window* pSdl = SDL_CreateWindow(title, windowW, windowH, flags);
     if (!pSdl)
     {
@@ -245,13 +281,41 @@ BOOL WINAPI PeekMessageA(MSG* pMsg, HWND, UINT, UINT, UINT flags)
         SDL_Event e;
         while (SDL_PollEvent(&e))
         {
+#if defined(__ANDROID__)
+            if (PortTouch::Event(e))
+            {
+                continue;
+            }
+#endif
             port_OnInputEvent(e);
             Translate(e);
         }
         if (!gPortServer) // nobody plays on a dedicated server: its players' input comes from the network
         {
+#if defined(__ANDROID__)
+            PortTouch::Update();
+#endif
             port_UpdatePad();
         }
+#if defined(__ANDROID__)
+        // Away longer than turning the phone over takes (its focus comes back within a few tenths of a second)
+        if (sFocusLostAt && SDL_GetTicks() - sFocusLostAt > 500)
+        {
+            sFocusLostAt = 0;
+            port_GameAway();
+        }
+        // The sound gives way to a call or another app's audio, a solo game waiting with it
+        static bool sAudioAway;
+        if (port_AudioFocusLost() != sAudioAway)
+        {
+            sAudioAway = !sAudioAway;
+            port_PauseAudio(sAudioAway);
+            if (sAudioAway)
+            {
+                port_GameAway();
+            }
+        }
+#endif
     }
     if (Queue().empty())
     {

@@ -30,7 +30,8 @@
 #include "Source/root_sound.hpp"
 #include "Source/sprite.hpp"
 #include <math.h>
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+// Android: bionic has backtrace() from API level 33 only, above the app's minimum.
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 #include <dlfcn.h>
 #include <execinfo.h>
 #endif
@@ -569,7 +570,7 @@ void SpriteFreedHook(Sprite* sp)
     }
     f.links = GridLinksTo(sp);
     memset(f.frames, 0, sizeof(f.frames));
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     backtrace(f.frames, 16);
 #endif
 }
@@ -620,7 +621,7 @@ void net::engine::DebugCheckStaleLinks(const char* where, uint32_t snapTick)
                     printf("net: CHECK   freed at frame %u tick %u as type %d, owner %p, model %d, with %d grid links then; backtrace:\n",
                            f->second.frame, f->second.tick, f->second.type, f->second.owner, f->second.model, f->second.links);
                     fflush(stdout);
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
                     int n = 0;
                     while (n < 16 && f->second.frames[n])
                     {
@@ -1160,7 +1161,7 @@ static void SpriteMovedOff(Sprite* sp)
                p ? (void*)p->mPlayer : NULL);
     }
     fflush(stdout);
-#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     void* frames[24];
     const int n = backtrace(frames, 24);
     backtrace_symbols_fd(frames, n, 1);

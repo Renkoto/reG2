@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(gta2_port C CXX)
+if(ANDROID)
+    # Reproducible: the build folder, named after a hash of the checkout's path by Gradle, mapped away for every target.
+    add_compile_options(-ffile-prefix-map=${CMAKE_BINARY_DIR}=/build)
+endif()
 
 # Fork build: one executable from the game sources, clang, 32 or 64-bit.
 #   Windows (MinGW): cmake -S port -B build_port -G Ninja -DCMAKE_TOOLCHAIN_FILE=port/toolchain-mingw32-clang.cmake -DSDL3_DIR=...
@@ -76,6 +80,10 @@ add_compile_options(
     -fno-strict-aliasing -fwrapv -ftrivial-auto-var-init=zero -fno-delete-null-pointer-checks -fno-autolink ${warning_flags}
     -Wno-address-of-temporary -Wno-c++11-narrowing)
 add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NON_CONFORMING_SWPRINTFS GTA2_PORT)
+if(ANDROID)
+    # The NDK's _FORTIFY_SOURCE=2 ends the game where it copies past a field into the next one, as the original did.
+    add_compile_options(-U_FORTIFY_SOURCE)
+endif()
 
 if(WIN32 AND GTA2_PORT_DIRECTX)
     include_directories(${CMAKE_CURRENT_LIST_DIR}/include ${ROOT}/Source ${ROOT})
@@ -187,8 +195,14 @@ else()
     set_source_files_properties(${compat}/src/bink.cpp PROPERTIES COMPILE_DEFINITIONS BUILD_BINK)
 
     list(FILTER lib_src EXCLUDE REGEX "/Source/(NetPlay|NetUi)\\.cpp$")
-    add_executable(gta2 ${lib_src} ${net_game_src} ${ROOT}/test.cpp ${ROOT}/StdAfx.cpp
+    set(gta2_src ${lib_src} ${net_game_src} ${ROOT}/test.cpp ${ROOT}/StdAfx.cpp
         src/debug_stubs.cpp src/menu.cpp src/options_menu.cpp src/pause_menu.cpp src/lights.cpp src/heat_haze.cpp src/fire_smoke.cpp src/shot_flash.cpp src/shadows.cpp src/settings.cpp src/game_hooks.cpp src/frame_loop.cpp src/interpolation.cpp src/view.cpp src/day_night.cpp src/ambient_occlusion.cpp src/twin_stick.cpp src/rumble.cpp src/ptr_slot.cpp src/saves.cpp src/explored.cpp src/autosave.cpp src/retry.cpp src/minimap.cpp src/minimap_data.cpp src/city_map.cpp src/png.cpp src/welcome.cpp src/prompts.cpp src/layout_checks.cpp src/port_globals.cpp src/rand/rand.cpp src/rand/particle.cpp src/pool/guard.cpp src/net_hooks.cpp src/player_names.cpp src/cd_scripts.cpp src/build_id.cpp ${compat_src})
+    if(ANDROID)
+        # libmain.so, whose SDL_main SDLActivity runs (android/README.md), with the touch controls.
+        add_library(gta2 SHARED ${gta2_src} src/touch_controls.cpp)
+    else()
+        add_executable(gta2 ${gta2_src})
+    endif()
     target_compile_definitions(gta2 PRIVATE GTA2_PORT_SDL GTA2_NET_PLAY)
     # The git commit, looked up at every build (the network game's join compares it); GTA2_COMMIT where git can't see the
     # source tree (the packages' containers)
@@ -198,7 +212,7 @@ else()
             -P ${CMAKE_CURRENT_LIST_DIR}/git_commit.cmake)
     add_dependencies(gta2 reg2_commit)
     # Off in the Flatpak, which has no network access and updates itself, and on the web.
-    if(EMSCRIPTEN)
+    if(EMSCRIPTEN OR ANDROID)
         set(GTA2_UPDATE_CHECK OFF CACHE BOOL "" FORCE)
     endif()
     option(GTA2_UPDATE_CHECK "Look for a newer release on GitHub at start, through curl or wget" ON)
@@ -207,6 +221,13 @@ else()
     endif()
     # reg2, not gta2: unpacked into a GTA2 folder, it must not replace the original's gta2.exe.
     set_target_properties(gta2 PROPERTIES OUTPUT_NAME reg2)
+    if(ANDROID)
+        set_target_properties(gta2 PROPERTIES OUTPUT_NAME main)
+        target_link_libraries(gta2 PRIVATE android log)
+        # The Khronos header the renderer declares its OpenGL entry points with; the NDK has the ES ones only.
+        target_include_directories(gta2 PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
+        target_include_directories(gta2gl PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
+    endif()
     if(EMSCRIPTEN)
         include(${CMAKE_CURRENT_LIST_DIR}/web/web.cmake)
         target_link_libraries(gta2 PRIVATE enet)
@@ -214,7 +235,15 @@ else()
         # dladdr: the network game's random draw log (net/engine/dev/compare.cpp); in libdl before glibc 2.34.
         # pthread_sigmask (the crash report, compat/src/main.cpp): in libpthread before glibc 2.34.
         find_package(Threads REQUIRED)
-        target_link_libraries(gta2 PRIVATE gta2gl gta2setup bink SDL3::SDL3 enet ${CMAKE_DL_LIBS} Threads::Threads)
+        set(setup_lib gta2setup)
+        if(ANDROID)
+            # libreg2start.so: SDL's main library, the setup before it loads the game (android/jni/start.cpp).
+            add_library(reg2start SHARED ${CMAKE_CURRENT_LIST_DIR}/android/jni/start.cpp)
+            target_include_directories(reg2start PRIVATE ${CMAKE_CURRENT_LIST_DIR}/setup)
+            target_link_libraries(reg2start PRIVATE gta2setup SDL3::SDL3 log)
+            set(setup_lib reg2start)
+        endif()
+        target_link_libraries(gta2 PRIVATE gta2gl ${setup_lib} bink SDL3::SDL3 enet ${CMAKE_DL_LIBS} Threads::Threads)
     endif()
     if(openal_runtime AND NOT APPLE)
         add_custom_command(TARGET gta2 POST_BUILD

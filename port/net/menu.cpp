@@ -22,6 +22,10 @@
 #include <string>
 #include <string.h>
 #include <vector>
+#if defined(SDL_PLATFORM_ANDROID)
+#include "port/src/touch_controls.hpp"
+SDL_Window* port_MainSDLWindow();
+#endif
 
 EXTERN_GLOBAL(HINSTANCE, gHInstance);
 void port_DrawPicture(s32 slot, s32 width, s32 height, const u32* pRgba, const f32* pXyuv, const u32* pColours, s32 count, bool nearest);
@@ -456,6 +460,16 @@ FieldBox Box(Frontend* pFrontend, int field)
     box.mTop = label.mYPos + 22.0f;
     box.mRight = 630;
     box.mBottom = label.mYPos + 43.0f;
+#if defined(SDL_PLATFORM_ANDROID)
+    box.mRight = SDL_min(box.mRight, PortTouch::MenuButtonsLeft() - 6.0f); // clear of the touch controls' OK and BACK
+    // The on-screen keyboard covers the frame's lower half: the field typed into shows above the logo
+    if (field == gEditing && SDL_ScreenKeyboardShown(port_MainSDLWindow()))
+    {
+        box.mTextY = 15;
+        box.mTop = 16.0f;
+        box.mBottom = 37.0f;
+    }
+#endif
     return box;
 }
 
@@ -679,6 +693,11 @@ void DrawPage(Frontend* pFrontend)
 void NetMenu_SetStatus(const std::string& status)
 {
     gStatus = status;
+}
+
+bool NetMenu_Typing()
+{
+    return gEditing >= 0;
 }
 
 int NetMenu_Page()

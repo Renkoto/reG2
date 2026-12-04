@@ -111,11 +111,17 @@ bool HasGlExtension(const char* pName)
     return false;
 }
 
+// OpenGL ES 3.0 has some of EXT_disjoint_timer_query's functions under their core names, and drivers may give only
+// those (Adreno 630: no glGetInteger64vEXT).
 template <typename T> bool LoadGl(T* pOut, const char* pName, const char* pSuffix)
 {
     char name[64];
     SDL_snprintf(name, sizeof(name), "%s%s", pName, pSuffix);
     *pOut = reinterpret_cast<T>(SDL_GL_GetProcAddress(name));
+    if (!*pOut && *pSuffix)
+    {
+        *pOut = reinterpret_cast<T>(SDL_GL_GetProcAddress(pName));
+    }
     return *pOut != NULL;
 }
 

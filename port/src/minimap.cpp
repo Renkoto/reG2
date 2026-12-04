@@ -18,6 +18,9 @@
 #include "settings.hpp"
 #include "sprite.hpp"
 #include "winmain.hpp"
+#if defined(__ANDROID__)
+#include "touch_controls.hpp"
+#endif
 #include <math.h>
 #include <string.h>
 #endif
@@ -497,10 +500,23 @@ bool HidesArrows()
     return sHidesArrows;
 }
 
+namespace
+{
+f32 sMinimapRect[4];
+bool sMinimapDrawn;
+} // namespace
+
+bool MinimapRect(f32* pRect)
+{
+    memcpy(pRect, sMinimapRect, sizeof(sMinimapRect));
+    return sMinimapDrawn;
+}
+
 void Draw()
 {
 #if defined(GTA2_PORT_SDL)
     sHidesArrows = false;
+    sMinimapDrawn = false;
     // None in a network game: it would show the players the game's arrows hide, and more streets than CAMERA ZOOM.
     if (IsNetworkGame())
     {
@@ -512,11 +528,25 @@ void Draw()
         return;
     }
     const Skin& skin = kSkins[PortSettings::MinimapSkin()];
-    View v = IconView(ToF(gViewCamera->mUiScale));
+    // At the screen's bottom left, kept at its distance from that corner of the safe area. The touch controls' stick has
+    // that corner: then under the respect bars (three rows 27 apart from 11, Hud.cpp), smaller if the stick needs it.
+    const f32 hud = ToF(gViewCamera->mUiScale);
+    f32 ui = hud;
+    bool top = false;
+#if defined(__ANDROID__)
+    if (PortTouch::Shown())
+    {
+        top = true;
+        ui = fminf(ui, (PortTouch::LeftStickTop() - ToF(UI_Y(Fix16(0))) - 92 * hud) / (skin.mH + 2 * kMargin));
+    }
+#endif
+    View v = IconView(ui);
     v.mRound = skin.mRound;
-    // At the screen's bottom left, kept at its distance from that corner of the safe area.
     const f32 frameLeft = ToF(UI_X(Fix16(0))) + kMargin * v.mUi;
-    const f32 frameTop = ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
+    const f32 frameTop = top ? ToF(UI_Y(Fix16(0))) + 92 * hud + kMargin * v.mUi : ToF(UI_Y(Fix16(480))) - (kMargin + skin.mH) * v.mUi;
+    sMinimapRect[0] = frameLeft, sMinimapRect[1] = frameTop;
+    sMinimapRect[2] = frameLeft + skin.mW * v.mUi, sMinimapRect[3] = frameTop + skin.mH * v.mUi;
+    sMinimapDrawn = true;
     v.mHole[0] = frameLeft + skin.mInset * v.mUi;
     v.mHole[1] = frameTop + skin.mInset * v.mUi;
     v.mHole[2] = frameLeft + (skin.mW - skin.mInset) * v.mUi;
@@ -533,7 +563,7 @@ void Draw()
         PortUiCentred centred;
         briefLeft = ToF(UI_X(Fix16(8)));
     }
-    v.mAlpha = gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
+    v.mAlpha = !top && gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
 
     port_ClipMinimap(v.mHole);
     DrawMap(v, false);

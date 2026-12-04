@@ -26,6 +26,9 @@
 #include "settings.hpp"
 #include "sound_obj.hpp"
 #include "winmain.hpp"
+#if defined(__ANDROID__)
+#include "touch_controls.hpp"
+#endif
 #include <ctype.h>
 #include <stdio.h>
 #include <vector>
@@ -433,7 +436,7 @@ bool HandleKey(s32 action, Player* pPlayer)
         }
         // M opens the MAP at once, unless a control uses it. The MAP needs the SDL renderer.
 #if defined(GTA2_PORT_SDL)
-        const bool map = action == DIK_M && !KeyBound(DIK_M);
+        const bool map = action == kOpenMapAction || (action == DIK_M && !KeyBound(DIK_M));
 #else
         const bool map = false;
 #endif
@@ -731,15 +734,20 @@ static void DrawMapPage(f32 scale)
 {
     const f32 width = static_cast<f32>(gViewCamera->mScreenPxWidth), height = static_cast<f32>(gViewCamera->mScreenPxHeight);
     const f32 margin = PortSettings::SafeArea();
-    const bool padMode = PortMenu::PadMode();
+#if defined(__ANDROID__)
+    const s32 hints = PortTouch::Shown() ? 2 : PortMenu::PadMode();
+#else
+    const s32 hints = PortMenu::PadMode();
+#endif
     const s32 kNumHints = 5;
     // Q, E and M work by position: labelled as this keyboard has them.
     wchar_t zoom[48], back[48];
     swprintf(zoom, PortSettings::Translate(L"WHEEL OR %lc AND %lc - ZOOM"), PortMenu::KeyCap(DIK_Q), PortMenu::KeyCap(DIK_E));
     swprintf(back, PortSettings::Translate(L"ESC OR %lc - BACK"), PortMenu::KeyCap(DIK_M));
-    const wchar_t* const kHints[2][kNumHints] = {
+    const wchar_t* const kHints[3][kNumHints] = {
         {L"ARROWS OR DRAG - MOVE", zoom, L"ENTER OR CLICK - WAYPOINT", L"SPACE - BACK TO YOU", back},
         {L"LEFT STICK - MOVE", L"RIGHT STICK - ZOOM", L"A - WAYPOINT", L"X - BACK TO YOU", L"B - BACK"},
+        {L"DRAG - MOVE", L"PINCH - ZOOM", L"TAP - WAYPOINT", L"", L""},
     };
     // The key's column as wide as its texts, smaller where they would take more than about a quarter of the screen.
     UseFrontendStyle(false);
@@ -749,7 +757,7 @@ static void DrawMapPage(f32 scale)
         const f32 w = 27 * scale + PortMenu::ScreenText(PortMinimap::LegendName(i), 0, 0, scale, true, false);
         inner = w > inner ? w : inner;
     }
-    for (const wchar_t* pHint : kHints[padMode])
+    for (const wchar_t* pHint : kHints[hints])
     {
         const f32 w = PortMenu::ScreenText(pHint, 0, 0, scale, true, false);
         inner = w > inner ? w : inner;
@@ -799,7 +807,7 @@ static void DrawMapPage(f32 scale)
     }
     for (s32 i = 0; i < kNumHints; i++)
     {
-        PortMenu::ScreenText(kHints[padMode][i], keyLeft, hintsTop + i * lineHeight, scale, true);
+        PortMenu::ScreenText(kHints[hints][i], keyLeft, hintsTop + i * lineHeight, scale, true);
     }
     UseGameStyle();
 }

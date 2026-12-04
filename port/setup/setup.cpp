@@ -8,6 +8,7 @@
 #include <math.h>
 #include <algorithm>
 #include <stdlib.h>
+#include <vector>
 
 using namespace setup;
 
@@ -23,6 +24,11 @@ const char kNoGameText[] =
     "Rockstar no longer offers it, but the Internet Archive keeps a copy of that freeware installer. "
     "Download GTA2INSTALLER.exe from there, then choose \"Install from a file\" and pick it.";
 const char kNoGameUrl[] = "https://archive.org/details/gta2_rockstar-classics";
+#if defined(__ANDROID__)
+const char kReplaceText[] = "Choose a file to replace them.";
+#else
+const char kReplaceText[] = "Choose a folder or a file to replace them.";
+#endif
 
 // Plain ASCII: SDL's X11 message box, used when zenity is missing, draws Latin-1 only.
 const char kCheck[] = "[x]", kCross[] = "[ ]";
@@ -44,7 +50,7 @@ SDL_Surface* LoadLogo()
 }
 #endif
 
-#if !defined(_WIN32) && !defined(__APPLE__)
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__ANDROID__)
 // Lines of at most width characters, cut at spaces.
 std::string Wrap(const std::string& text, size_t width)
 {
@@ -107,6 +113,19 @@ public:
             return false;
         }
         port_SetWindowIcon(mWindow);
+#if defined(__ANDROID__)
+        // The window is the whole screen: the panel as large as fits, centred in what the system bars and cutout leave.
+        int outW = 0, outH = 0, winW = 0, winH = 0;
+        SDL_GetCurrentRenderOutputSize(mRenderer, &outW, &outH);
+        SDL_GetWindowSize(mWindow, &winW, &winH);
+        SDL_Rect safe = {0, 0, winW, winH};
+        SDL_GetWindowSafeArea(mWindow, &safe);
+        const float px = winW > 0 ? static_cast<float>(outW) / winW : 1.0f;
+        const float safeW = safe.w * px, safeH = safe.h * px;
+        mScale = fmaxf(1.0f, fminf(mScale, floorf(fminf(safeW * 0.9f / w, safeH * 0.9f / h))));
+        mX = (safe.x * px + (safeW - w * mScale) / 2) / mScale;
+        mY = (safe.y * px + (safeH - h * mScale) / 2) / mScale;
+#endif
         SDL_SetRenderScale(mRenderer, mScale, mScale);
         SDL_SetRenderVSync(mRenderer, 1);
         return true;
@@ -116,7 +135,7 @@ public:
 
     void Rect(float x, float y, float w, float h, Uint32 fill, Uint32 border)
     {
-        const SDL_FRect r = {x, y, w, h};
+        const SDL_FRect r = {mX + x, mY + y, w, h};
         Color(fill);
         SDL_RenderFillRect(mRenderer, &r);
         Color(border);
@@ -126,7 +145,7 @@ public:
     void Text(float x, float y, const std::string& s, Uint32 rgb)
     {
         Color(rgb);
-        SDL_RenderDebugText(mRenderer, x, y, s.c_str());
+        SDL_RenderDebugText(mRenderer, mX + x, mY + y, s.c_str());
     }
 
     // GTA2_SETUP_CAPTURE=<folder>: frames written there as BMP, for tests without a screen.
@@ -147,15 +166,18 @@ public:
 
 private:
     float mScale = 2.0f;
+    float mX = 0.0f, mY = 0.0f; // the panel's corner, in its pixels
     bool mVideo = false;
     SDL_Window* mWindow = NULL;
     SDL_Renderer* mRenderer = NULL;
 };
 
 // A native message box; buttons are numbered from 0, closing it (or no message box) gives escapeButton.
-int Ask(SDL_MessageBoxFlags flags, const std::string& message, const std::vector<const char*>& buttons,
+int Ask(SDL_MessageBoxFlags flags, const std::string& asked, const std::vector<const char*>& buttons,
         int returnButton, int escapeButton)
 {
+    // Without the folder's path (Where), a message may end in empty lines.
+    const std::string message = asked.substr(0, asked.find_last_not_of('\n') + 1);
     if (!EnvSet("GTA2_NO_MESSAGEBOX"))
     {
         std::vector<SDL_MessageBoxButtonData> data;
@@ -165,7 +187,7 @@ int Ask(SDL_MessageBoxFlags flags, const std::string& message, const std::vector
                                 (i == escapeButton ? SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT : 0u),
                             i, buttons[i]});
         }
-#if defined(_WIN32) || defined(__APPLE__)
+#if defined(_WIN32) || defined(__APPLE__) || defined(__ANDROID__)
         const std::string text = message;
 #else
         // zenity and SDL's X11 box do not wrap lines.
@@ -206,7 +228,12 @@ std::string PickPath(bool folder)
     }
     else
     {
+#if defined(__ANDROID__)
+        // Android filters by MIME type, and has none for an .exe or an .iso in every file provider.
+        SDL_ShowOpenFileDialog(done, &pick, NULL, NULL, 0, NULL, false);
+#else
         SDL_ShowOpenFileDialog(done, &pick, NULL, kFileFilters, SDL_arraysize(kFileFilters), NULL, false);
+#endif
     }
     while (pick.mState == 0)
     {
@@ -295,6 +322,78 @@ InstallResult RunJob(JobFunction function, const fs::path& source, const char* h
     return job.mResult;
 }
 
+#if defined(__ANDROID__)
+fs::path sStagedPath;
+
+InstallResult CopyToStage(const fs::path& source, Progress& progress)
+{
+    InstallResult result;
+    SDL_IOStream* pIn = SDL_IOFromFile(PathToUtf8(source).c_str(), "rb");
+    FILE* pOut = pIn ? OpenFile(sStagedPath, "wb") : NULL;
+    if (!pOut)
+    {
+        result.mError = std::string("The chosen file cannot be read: ") + SDL_GetError();
+    }
+    const Sint64 size = pIn ? SDL_GetIOSize(pIn) : -1;
+    progress.mTotal = size > 0 ? static_cast<uint64_t>(size) : 0;
+    std::vector<char> buffer(1 << 20);
+    for (size_t n; pOut && (n = SDL_ReadIO(pIn, buffer.data(), buffer.size())) > 0;)
+    {
+        if (progress.mCancel)
+        {
+            result.mCancelled = true;
+            break;
+        }
+        if (fwrite(buffer.data(), 1, n, pOut) != n)
+        {
+            result.mError = "Not enough free space to read the chosen file.";
+            break;
+        }
+        progress.mDone += n;
+    }
+    if (pOut && fclose(pOut) != 0 && result.mError.empty())
+    {
+        result.mError = "Not enough free space to read the chosen file.";
+    }
+    if (pIn)
+    {
+        SDL_CloseIO(pIn);
+    }
+    result.mOk = result.mError.empty() && !result.mCancelled;
+    return result;
+}
+
+// The chosen file copied into the app's cache for as long as this lives; an empty path if that failed.
+struct Staged
+{
+    explicit Staged(const std::string& uri)
+    {
+        const char* pCache = SDL_GetAndroidCachePath();
+        sStagedPath = PathFromUtf8(std::string(pCache ? pCache : ".") + "/reG2-import");
+        const InstallResult copy = RunJob(CopyToStage, PathFromUtf8(uri), "Reading your copy of GTA2...");
+        if (copy.mOk)
+        {
+            mPath = PathToUtf8(sStagedPath);
+        }
+        else
+        {
+            Remove();
+            if (!copy.mCancelled)
+            {
+                Ask(SDL_MESSAGEBOX_ERROR, copy.mError, {"OK"}, 0, 0);
+            }
+        }
+    }
+    ~Staged() { Remove(); }
+    void Remove() const
+    {
+        std::error_code ec;
+        fs::remove(sStagedPath, ec);
+    }
+    std::string mPath;
+};
+#endif
+
 // What a game folder or a source holds, one item a line with a check mark or a cross.
 std::string Report(const DataCheck& check, bool gameFiles)
 {
@@ -315,6 +414,19 @@ std::string MusicMissing(const DataCheck& check)
            "or in the installer: choose one to add it.";
 }
 
+// Where the files go, after text, for the messages; nothing on Android, where the app's own folder means nothing to
+// the player.
+std::string Where(const char* text, const std::string& gameDir)
+{
+#if defined(__ANDROID__)
+    (void)text;
+    (void)gameDir;
+    return "";
+#else
+    return text + gameDir;
+#endif
+}
+
 // The source's report: 0 install, 1 choose another, 2 quit.
 int AskSource(const InstallResult& source, const std::string& gameDir)
 {
@@ -331,7 +443,7 @@ int AskSource(const InstallResult& source, const std::string& gameDir)
                                 : !check.mMovie ? "The intro movie was not found: the game starts without it.\n\n"
                                                 : "";
     return Ask(warning.empty() ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING,
-               text + warning + (source.mAddOnly ? "Install adds it to the game in:\n" : "Install copies it to:\n") + gameDir,
+               text + warning + Where(source.mAddOnly ? "Install adds it to the game in:\n" : "Install copies it to:\n", gameDir),
                {"Install", "Choose another...", "Quit"}, 0, 2);
 }
 
@@ -365,15 +477,22 @@ bool SetupLoop(const std::string& gameDir)
         fs::path found;
         if (path.empty() && !check.mMissing.empty())
         {
-            const int choice = Ask(SDL_MESSAGEBOX_INFORMATION,
-                                   std::string(FindNoCase(".", "data", &found)
-                                                   ? "Some of GTA2's essential game files are missing."
-                                                   : "GTA2's game files were not found.") +
-                                       "\n\nThis port does not include them. Give it your own copy: " + kSourceKinds +
-                                       ". The files are copied to:\n" + gameDir,
+            const std::string text = std::string(FindNoCase(".", "data", &found)
+                                                     ? "Some of GTA2's essential game files are missing."
+                                                     : "GTA2's game files were not found.") +
+                                     "\n\nThis port does not include them. Give it your own copy: " + kSourceKinds +
+                                     "." + Where(" The files are copied to:\n", gameDir);
+#if defined(__ANDROID__)
+            // Android's file dialog picks files only: the buttons after the folder's, numbered as below; short, as the
+            // dialog lays them out on one line.
+            int choice = Ask(SDL_MESSAGEBOX_INFORMATION, text, {"Install from a file...", "Get GTA2...", "Quit"}, 0, 2);
+            choice = choice < 0 ? choice : choice + 1;
+#else
+            const int choice = Ask(SDL_MESSAGEBOX_INFORMATION, text,
                                    {"Use an existing install...", "Install from a file...", "I don't have the game",
                                     "Quit"},
                                    0, 3);
+#endif
             if (choice < 0 || choice == 3)
             {
                 return false;
@@ -391,11 +510,17 @@ bool SetupLoop(const std::string& gameDir)
         else if (path.empty())
         {
             const bool music = check.mMusicFound >= check.mMusicTotal;
-            const int choice = Ask(
-                music ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING,
-                "GTA2's game files are installed in:\n" + gameDir + "\n\n" + Report(check, true) + "\n" +
-                    (music ? "Choose a folder or a file to replace them." : MusicMissing(check)),
-                {"Use a folder...", "Use a file...", "Play"}, 2, 2);
+            const std::string where = Where(" in:\n", gameDir);
+            const std::string text = "GTA2's game files are installed" + (where.empty() ? std::string(".") : where) + "\n\n" +
+                                     Report(check, true) + "\n" +
+                                     (music ? kReplaceText : MusicMissing(check));
+#if defined(__ANDROID__)
+            int choice = Ask(music ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING, text, {"Use a file...", "Play"}, 1, 1);
+            choice = choice < 0 ? choice : choice + 1;
+#else
+            const int choice = Ask(music ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_WARNING, text,
+                                   {"Use a folder...", "Use a file...", "Play"}, 2, 2);
+#endif
             if (choice == 2)
             {
                 return true;
@@ -406,6 +531,15 @@ bool SetupLoop(const std::string& gameDir)
         {
             continue;
         }
+#if defined(__ANDROID__)
+        // A content:// URI, which the readers below cannot open again by path: copied into the app's cache first.
+        const Staged staged(path);
+        if (staged.mPath.empty())
+        {
+            continue;
+        }
+        path = staged.mPath;
+#endif
         const InstallResult source = RunJob(CheckSource, PathFromUtf8(path), "Reading the source...");
         int choice = 1;
         if (!source.mOk && !source.mCancelled)
@@ -474,6 +608,16 @@ fs::path GameFolder(const char* dataDir, bool* pPerUser, const char** pWhy)
         *pWhy = "RECOMPLAUNCHER_DATA";
         return PathFromUtf8(dir);
     }
+#if defined(__ANDROID__)
+    // The app's own storage (Android/data/<app id>/files), removed with the app; the setup fills it.
+    const char* pStorage = SDL_GetAndroidExternalStoragePath();
+    *pPerUser = true;
+    *pWhy = "the app's storage";
+    const fs::path storage = PathFromUtf8(std::string(pStorage ? pStorage : SDL_GetAndroidInternalStoragePath()) + "/game");
+    std::error_code made;
+    fs::create_directories(storage, made);
+    return storage;
+#endif
     std::error_code ec;
     const char* base = SDL_GetBasePath();
     if (HasGameData(fs::current_path(ec)) || !base)

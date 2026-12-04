@@ -1,0 +1,14 @@
+reG2 is the definitive edition of GTA2 (Grand Theft Auto 2): the original 1999 game, rebuilt from its decompiled source and running natively on your phone or tablet.
+
+It plays like the original: the game logic is the same code, at its original 30 steps per second. Around it, reG2 polishes everything you touch: smooth frames at your screen's refresh rate, a real options menu, full gamepad support, saves that don't punish you, and extras like new lighting, day and night and twin stick controls, each one optional.
+
+<ul>
+<li><b>Faithful first.</b> CLASSIC is the 1999 game, exactly as it played.</li>
+<li><b>Modern comfort.</b> Autosave, job retry and frenzy respawn spare you long replays.</li>
+<li><b>Touch controls.</b> A floating stick, a steering bar in vehicles, and a city map you drag and pinch. A gamepad works too.</li>
+<li><b>Sturdier than the original.</b> Crashes of the original are fixed.</li>
+</ul>
+
+You need your own copy of GTA2 for PC. The free release works: on first start, reG2 installs the game from the free installer, a .zip of an installed game, or the game's CD as an .iso.
+
+reG2 is a beta: expect bugs, and please report them on GitHub.

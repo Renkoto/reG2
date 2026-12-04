@@ -25,7 +25,11 @@ namespace
 // them (sound_obj::PoliceRadioMessageGeneration_426790), and restored the radio called out the same crime again.
 // And file.cpp's open file (ghFile, sbGlobalFileOpen): closed after loading, its FILE freed (glibc's
 // heap: a restore wrote the old FILE over freed memory, and free() aborted on the broken heap; macOS keeps FILEs apart).
-const unsigned kFrameLoop[] = {0x67A4B8, 0x6758A8, 0x67B804, 0x67B5C0, 0x67B6C0, 0x706C60, 0x67F8B0, 0x67B990, 0x6FFF00, 0x6F56B8, 0x6F56C8, 0x6F5AEC, 0x6F5A28, 0x6F5868, 0x6F593C, 0x6F57D8, 0x6F5B18, 0x6F5B28,
+// And the window and video mode (sizes, full screen, the video driver's SVideo, the draw window): this machine's, changed
+// between ticks by a resize or Alt+Enter; restored, the frame was drawn clipped to the old size for good.
+const unsigned kFrameLoop[] = {0x706630, 0x706B50, 0x706B5C, 0x706798, 0x706B60, 0x706B64, 0x626A0C, 0x706C54, 0x706C5D, 0x70827C, 0x7071D0,
+                               0x706C58, 0x70675C, 0x70679C,
+                               0x67A4B8, 0x6758A8, 0x67B804, 0x67B5C0, 0x67B6C0, 0x706C60, 0x67F8B0, 0x67B990, 0x6FFF00, 0x6F56B8, 0x6F56C8, 0x6F5AEC, 0x6F5A28, 0x6F5868, 0x6F593C, 0x6F57D8, 0x6F5B18, 0x6F5B28,
                                0x6F58C0, 0x6F58C4, 0x6F5980, 0x6F573C, 0x6F5860, 0x6F58A0, 0x6F5858, 0x6F5B74, 0x6F5944,
                                0x707098, 0x7081F0, 0x6F58D8, 0x6F5760, 0x6F56E0, 0x6F5798, 0x626A08, 0x706C50, 0x67CFEC, 0x67D160};
 

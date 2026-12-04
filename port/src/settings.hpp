@@ -54,6 +54,9 @@ enum Id
     kMinimapSkin,
     kCarCamera,
     kCarZoom,
+    kTouchControls,
+    kTouchSize,
+    kTouchOpacity,
     kCount,
     // Group titles in the pages' lists: the settings after one, up to the next, are under it.
     kSavesGroup,
@@ -64,6 +67,7 @@ enum Id
     kScreenGroup,
     kViewGroup,
     kHudGroup,
+    kTouchGroup,
     kGroupsEnd,
 };
 
@@ -156,6 +160,12 @@ void ApplyInfiniteLives(bool demo);
 // What the setting does, or its value where that is not plain, on two lines at most under the page; NULL if
 // nothing. A setting with help has it for every value.
 const wchar_t* Help(Id id);
+
+// TOUCH CONTROLS (touch_controls.hpp): 0 AUTO, shown while the touch screen is the input in use, 1 ON, 2 OFF; their
+// SIZE (1 the usual) and OPACITY (0 to 1).
+s32 TouchControls();
+f32 TouchSize();
+f32 TouchOpacity();
 
 // SAFE AREA: the part of the screen's width or height kept clear at each edge, 0 to 0.1.
 f32 SafeArea();
