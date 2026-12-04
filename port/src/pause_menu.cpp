@@ -47,6 +47,8 @@ bool sOpen;
 // Opened in a network game: no pause, and what is chosen goes to the client (TakeNetworkChoice).
 bool sNetwork;
 s32 sNetworkChoice;
+// A station key changed the station: its name shows in the car name's place once the sound took the change.
+bool sStationPending;
 
 // The frontend's style, for the menu's fonts and sprites, loaded with the city (Preload).
 gtx_0x106C* sStyle;
@@ -351,6 +353,7 @@ void Release()
 {
     sOpen = false;
     sNetworkChoice = 0;
+    sStationPending = false;
     PortMenu::Close();
     FreeStyle();
 }
@@ -420,6 +423,14 @@ bool HandleKey(s32 action, Player* pPlayer)
 #endif
     if (!sOpen)
     {
+        // The original's F1 and F2, rebindable; a network game, without radio, returned above.
+        const s32 next = PortMenu::StationKey(action);
+        if (next >= 0 && !pPlayer->mShowQuitMessage && pPlayer->IsUser())
+        {
+            gRoot_sound.CycleRadioStation(static_cast<char_type>(next));
+            sStationPending = sStationPending || gSound_obj.mRadioStationChangeMode != 0;
+            return true;
+        }
         // M opens the MAP at once, unless a control uses it. The MAP needs the SDL renderer.
 #if defined(GTA2_PORT_SDL)
         const bool map = action == DIK_M && !KeyBound(DIK_M);
@@ -799,6 +810,14 @@ void Draw()
     {
         ReleaseSounds();
         sOnMap = false;
+        if (sStationPending && !gSound_obj.mRadioStationChangeMode)
+        {
+            sStationPending = false;
+            if (StationName())
+            {
+                gHud_2B00->ShowCarName(StationName());
+            }
+        }
         return;
     }
     PlaySound(PortMenu::UpdateCapture());

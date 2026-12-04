@@ -70,6 +70,8 @@ bool OnTranscript(f32* pTop, f32* pRoom);
 // After Open in game, again as the station changes: RADIO under RESUME with that station's name, left and right (or the
 // line's arrows) giving kPreviousStation and kNextStation, Enter kNextStation; no line if NULL.
 void OfferRadio(const wchar_t* pStation);
+// A key (DIK code) in game: 1 if NEXT STATION's, 0 if PREVIOUS STATION's, else -1.
+s32 StationKey(s32 dik);
 // After Open in a network game, again as they change: no GAME page, PLAYERS, READY (1) or NOT READY (2) giving
 // kReadyChosen (0: no line), the open vote's title with VOTE YES and NO (NULL: none), LEAVE GAME with a question giving
 // kQuitGame, and the settings a network game turns off greyed.
