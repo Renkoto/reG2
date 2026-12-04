@@ -111,6 +111,8 @@ the gamepad.
 
 ![Twin stick](docs/images/pc_twin_stick.gif)
 
+![Twin stick by touch on Android](docs/images/android_twin_stick.jpg)
+
 **Minimap.** DISPLAY > MINIMAP (off by default) adds a small map of the streets around you in the bottom left
 corner, with the gangs' icons, the job's targets and the places you have found. MINIMAP STYLE picks its look: a police
 scanner drawn in the HUD's style, or a round radar as in GTA3.
