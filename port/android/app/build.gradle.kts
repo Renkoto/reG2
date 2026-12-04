@@ -98,6 +98,8 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            // PNGs as committed: aapt2's crunching may differ between machines, which breaks reproducible builds.
+            isCrunchPngs = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
