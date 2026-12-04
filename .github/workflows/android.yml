@@ -54,6 +54,11 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # Gradle's downloads, written by main only; basic is the MIT provider (the default is proprietary)
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
       - name: NDK
         run: |
           NDK_VERSION=$(sed -n 's/.*ndkVersion = "\(.*\)".*/\1/p' port/android/app/build.gradle.kts)
