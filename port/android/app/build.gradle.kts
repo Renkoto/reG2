@@ -25,6 +25,13 @@ val copySdl by tasks.registering(Copy::class) {
     into(generatedJniLibs.map { it.dir(abi) })
 }
 
+// The libraries' licenses (deps.sh) in the APK, as assets/licenses.
+val generatedAssets = layout.buildDirectory.dir("generated/reg2/assets")
+val copyLicenses by tasks.registering(Copy::class) {
+    from("$deps/licenses")
+    into(generatedAssets.map { it.dir("licenses") })
+}
+
 android {
     namespace = "org.reg2"
     compileSdk = 36
@@ -73,6 +80,7 @@ android {
     sourceSets["main"].apply {
         java.srcDir("$deps/sdl-java")
         jniLibs.srcDir(generatedJniLibs)
+        assets.srcDir(generatedAssets)
     }
 
     // Release signing from the environment (the CI's secrets): REG2_KEYSTORE (a path), REG2_KEYSTORE_PASSWORD,
@@ -122,5 +130,5 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn(copySdl)
+    dependsOn(copySdl, copyLicenses)
 }
