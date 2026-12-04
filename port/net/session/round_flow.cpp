@@ -132,7 +132,7 @@ net::RoundActions net::RoundFlow::NewGame(uint32_t tick, int currentMap, const s
     int in = 0;
     for (const RoundPlayer& p : players)
     {
-        in += p.in;
+        in += p.in && !p.alwaysReady; // as Tick's
     }
     Enter(tick, in >= mRules.minPlayers ? kPhaseCountdown : kPhaseWarmup, out); // with no scores: the server's StartGameOnce
     return out;
@@ -159,17 +159,17 @@ net::RoundActions net::RoundFlow::Tick(uint32_t tick, const std::vector<RoundPla
 {
     RoundActions out;
     const int tps = mRules.ticksPerSecond > 0 ? mRules.ticksPerSecond : 30;
-    int in = 0;
+    int in = 0; // the clients: the server's own bots never start a round alone, nor count for the minimum
     bool allReady = true;
     bool allLoaded = true;
     for (size_t i = 0; i < players.size() && i < (size_t)kRoundSlots; i++)
     {
         if (players[i].in)
         {
-            in++;
+            in += !players[i].alwaysReady;
             if (players[i].alwaysReady && mState.phase == kPhaseWarmup)
             {
-                mState.ready |= (SlotMask)(1u << i); // shown ready to the clients, as it counts
+                mState.ready |= (SlotMask)(1u << i); // shown ready to the clients
             }
             allReady = allReady && (players[i].alwaysReady || (mState.ready >> i & 1));
             allLoaded = allLoaded && players[i].loaded;
@@ -439,8 +439,8 @@ void net::RoundFlow::Command(uint32_t tick, int slot, const std::string& text, c
         int in = 0, ready = 0;
         for (size_t i = 0; i < players.size() && i < (size_t)kRoundSlots; i++)
         {
-            in += players[i].in;
-            ready += players[i].in && (players[i].alwaysReady || (mState.ready >> i & 1));
+            in += players[i].in && !players[i].alwaysReady;
+            ready += players[i].in && !players[i].alwaysReady && (mState.ready >> i & 1);
         }
         out.notices.push_back({-1, name + ((mState.ready & bit) ? " is ready (" : " is not ready (") + std::to_string(ready) + " of " +
                                        std::to_string(in) + ")"});

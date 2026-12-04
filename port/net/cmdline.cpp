@@ -40,7 +40,8 @@ const char kUsage[] =
     "  --packets N           a snapshot's packets at most, 1-8, 4\n"
     "  --interest blocks     how far around a client its snapshots reach, 24 at zoom 0 (27 at -1)\n"
     "  --window              show the server in a window\n"
-    "  The round flow: --minplayers N (2), --warmup s (60), --results s (15), --votes start,map,kick,\n"
+    "  The round flow: --minplayers N (people in for a round to start: 2, 1 with bots; bots never start one alone),\n"
+    "  --warmup s (60), --results s (15), --votes start,map,kick,\n"
     "  --rounds on|off (on, off with --arena)\n"
     "  Bots on the server itself: --arena brain,brain,... (simple, carhop, rammer, soldier, hunter, nn:<file>),\n"
     "  --ticks N (prints the result and ends at tick N), --seed N\n"
@@ -111,7 +112,7 @@ bool net::ParseOptions(std::vector<std::string>& args, NetOptions& o)
         }
         else if (a == "--minplayers" && more)
         {
-            sc.rules.minPlayers = atoi(args[++i].c_str());
+            o.minPlayers = atoi(args[++i].c_str());
         }
         else if (a == "--warmup" && more)
         {

@@ -1884,19 +1884,21 @@ void net::Client::ShowRound()
     }
     else if (r.phase == kPhaseWarmup)
     {
-        int ready = 0;
+        int in = 0, ready = 0; // the server's own bots left out, as the round flow counts
         for (const ScoreRow& row : rows)
         {
-            ready += row.slot < kRoundSlots && (r.ready >> row.slot & 1);
+            const bool counts = PeerPing(row.slot) != -2;
+            in += counts;
+            ready += counts && row.slot < kRoundSlots && (r.ready >> row.slot & 1);
         }
         lines.push_back("Warmup");
-        if ((int)rows.size() < r.minPlayers)
+        if (in < r.minPlayers)
         {
-            lines.push_back("Waiting for players: " + std::to_string(rows.size()) + " of " + std::to_string(r.minPlayers));
+            lines.push_back("Waiting for players: " + std::to_string(in) + " of " + std::to_string(r.minPlayers));
         }
         else
         {
-            lines.push_back(std::to_string(ready) + " of " + std::to_string(rows.size()) + " ready" +
+            lines.push_back(std::to_string(ready) + " of " + std::to_string(in) + " ready" +
                             (r.phaseLeft ? ", the round starts in " + std::to_string(r.phaseLeft) + " s anyway" : ""));
         }
         if (mSlot < kRoundSlots && (r.ready >> mSlot & 1))

@@ -102,6 +102,44 @@ int main()
         g.NewGame(++tick, 0, Players(1));
         CHECK(g.State().phase == net::kPhaseWarmup);
     }
+    // The server's own bots don't count: nine of them wait for a person (the minimum 1), who starts it once ready
+    {
+        net::RoundRules one = rules;
+        one.minPlayers = 1;
+        net::RoundFlow f;
+        f.Start(one, maps, 0);
+        auto players = Players(9);
+        for (int i = 0; i < 9; i++)
+        {
+            players[i].alwaysReady = true;
+            players[i].voter = false;
+        }
+        uint32_t tick = 0;
+        for (int i = 0; i < 61 * kTps; i++)
+        {
+            CHECK(f.Tick(++tick, players).changeMap < 0);
+        }
+        CHECK(f.State().phase == net::kPhaseWarmup && f.State().phaseLeft == 0);
+        f.NewGame(++tick, 0, players);
+        CHECK(f.State().phase == net::kPhaseWarmup);
+        players[9].in = players[9].voter = true;
+        players[9].name = "P9";
+        f.Tick(++tick, players);
+        CHECK(f.State().phase == net::kPhaseWarmup && f.State().phaseLeft == 60);
+        net::RoundActions a;
+        f.Command(tick, 9, "/ready", players, a);
+        CHECK(a.notices.back().second == "P9 is ready (1 of 1)");
+        f.Tick(++tick, players);
+        CHECK(f.State().phase == net::kPhaseCountdown);
+        // Two wanted: one person waits with the bots, no clock
+        net::RoundFlow g;
+        g.Start(rules, maps, 0);
+        for (int i = 0; i < 2 * kTps; i++)
+        {
+            g.Tick(++tick, players);
+        }
+        CHECK(g.State().phase == net::kPhaseWarmup && g.State().phaseLeft == 0);
+    }
     // The countdown waits (shown as 0) for everyone to load the fresh game, then runs in full; 30 s at most
     {
         net::RoundFlow f;

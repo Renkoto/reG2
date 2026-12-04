@@ -85,7 +85,7 @@ At the top of the start script:
 | `PORT` | the UDP port, 27920 |
 | `MAPS` | empty: every map in `data/`, in turn. Or some, by their `.mmp` file names: `res-6p,mp1-6p` |
 | `PLAYERS` | player slots, 1 to 10. The game's maps are made for 6 |
-| `BOTS` | bots to play against; a person who joins takes a bot's place |
+| `BOTS` | bots to play against; a person who joins takes a bot's place. The bots wait for a person to start a round |
 | `OPTIONS` | any other options, below |
 
 | Option | |
@@ -94,6 +94,8 @@ At the top of the start script:
 | `--fraglimit N` | frags to win a round, 10 (in a points game, money: 10000) |
 | `--timelimit min` | a round's time limit in minutes |
 | `--police` | police on |
+| `--minplayers N` | people in for a round to start, 2 (1 with bots). It starts once they are all ready (F1) |
+| `--warmup s` | or this many seconds after they are in, 60 (0: only once all are ready) |
 
 Options after the start script's name win over the settings, for example `--maps res-6p --bots 3`. `--help` after it
 lists every option.

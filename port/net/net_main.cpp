@@ -454,6 +454,7 @@ int NetMain_Init(std::vector<std::string>& args)
         }
         // The round flow (session/round_flow.cpp): on unless the server plays its own bots (an arena: tests, training)
         sc.rules.enabled = o.rounds.empty() ? sc.arena.empty() || o.bots : o.rounds == "on";
+        sc.rules.minPlayers = o.minPlayers >= 0 ? o.minPlayers : sc.arena.empty() ? 2 : 1; // one person against bots
         sc.rules.gameType = sc.game.gameType;
         sc.rules.fragLimit = sc.game.fragLimit;
         sc.rules.timeLimitMin = sc.game.timeLimitMin;
