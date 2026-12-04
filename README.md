@@ -45,7 +45,7 @@ stays optional, so you choose your own balance between 1999 and today.
 | <img src="docs/images/icons/windows.svg" width="18" height="18" alt=""> Windows 10 or later | [reG2-windows-x64.zip](https://github.com/reG2-project/reG2/releases/latest/download/reG2-windows-x64.zip) |
 | <img src="https://cdn.simpleicons.org/linux/8b949e" width="18" height="18" alt=""> Linux | [reG2-linux-x86_64.AppImage](https://github.com/reG2-project/reG2/releases/latest/download/reG2-linux-x86_64.AppImage), or [Flatpak](https://github.com/reG2-project/reG2/releases/latest/download/reG2-linux-x86_64.flatpak), or [tar.gz](https://github.com/reG2-project/reG2/releases/latest/download/reG2-linux-x86_64.tar.gz) |
 | <img src="https://cdn.simpleicons.org/apple/8b949e" width="18" height="18" alt=""> macOS 11 or later (Apple Silicon and Intel) | [reG2-macos-universal.zip](https://github.com/reG2-project/reG2/releases/latest/download/reG2-macos-universal.zip) |
-| <img src="https://cdn.simpleicons.org/android/8b949e" width="18" height="18" alt=""> Android 8.0 or later (arm64) | [reG2-android-arm64-v8a.apk](https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk), or [Obtainium](https://github.com/ImranR98/Obtainium) with `https://github.com/reG2-project/reG2` |
+| <img src="https://cdn.simpleicons.org/android/8b949e" width="18" height="18" alt=""> Android 8.0 or later (arm64) | [reG2-android-arm64-v8a.apk](https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk), or <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.reG2_project.reG2%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FreG2-project%2FreG2%22%2C%22author%22%3A%22reG2-project%22%2C%22name%22%3A%22reG2%22%7D"><img src="docs/images/icons/obtainium_badge.png" height="40" alt="Get it on Obtainium" align="middle"></a> |
 | Web browser | [Play in your browser](https://reg2-project.github.io/reG2/play/), with your own GTA2 folder (nothing is uploaded) |
 | <img src="docs/images/icons/3ds.svg" width="18" height="18" alt=""> Nintendo 3DS (homebrew) | [reG2 3DS](https://github.com/reG2-project/reG2-3DS), its own repository |
 
@@ -58,11 +58,9 @@ All releases are on the [releases page](https://github.com/reG2-project/reG2/rel
   `flatpak install --user reG2-linux-x86_64.flatpak` (needs Flathub set up). The tarball runs with `./reg2`.
   Nothing else to install: reG2 brings its own libraries and only uses the graphics, display and sound
   libraries every Linux desktop already has.
-- **macOS:** untested, as I don't have a Mac: the builds come straight from GitHub's CI, so please tell
-  me if it works. The app isn't signed by Apple, so the first time, right-click it and choose Open.
-- **Android:** install the APK and allow installs from that source when asked, or add this repository in
-  Obtainium to get the updates. On first start, pick the free installer, a .zip of the game or the CD's .iso in the
-  system's file dialog.
+- **macOS:** the app isn't signed by Apple, so the first time, right-click it and choose Open.
+- **Android:** install the APK and allow installs from that source when asked, or use Obtainium, which also keeps
+  it up to date.
 
 On first start reG2 asks for the game files: it can copy an existing GTA2 install, or install from the
 free Rockstar Classics installer or the CD. Saves and settings go in your user folder: see [Where files go](#where-files-go).
