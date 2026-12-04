@@ -8,7 +8,7 @@
 # reG2
 
 **reG2 is the definitive edition of GTA2 (Grand Theft Auto 2)**: the original 1999 game, rebuilt from its
-decompiled source, running natively on Windows, Linux, macOS, the Nintendo 3DS and
+decompiled source, running natively on Windows, Linux, macOS, Android, the Nintendo 3DS and
 [in your browser](https://reg2-project.github.io/reG2/).
 
 It plays like the original: the game logic is the same code, at its original 30 steps per second. Around
@@ -33,7 +33,7 @@ stays optional, so you choose your own balance between 1999 and today.
 
 - **Faithful first.** CLASSIC is the 1999 game, exactly as it played.
 - **Modern comfort.** Autosave, job retry and frenzy respawn spare you long replays.
-- **Menus.** Every menu works with mouse, keyboard or gamepad, in your copy's language.
+- **Menus.** Every menu works with mouse, keyboard, gamepad or touch, in your copy's language.
 - **Sturdier than the original.** Crashes of the original are fixed, including some the community found.
 - **Modern multiplayer.** A new netcode replaces the original's outdated DirectPlay game: players just join,
   with no ports to open, and the game stays responsive even with lag.
@@ -45,6 +45,7 @@ stays optional, so you choose your own balance between 1999 and today.
 | <img src="docs/images/icons/windows.svg" width="18" height="18" alt=""> Windows 10 or later | [reG2-windows-x64.zip](https://github.com/reG2-project/reG2/releases/latest/download/reG2-windows-x64.zip) |
 | <img src="https://cdn.simpleicons.org/linux/8b949e" width="18" height="18" alt=""> Linux | [reG2-linux-x86_64.AppImage](https://github.com/reG2-project/reG2/releases/latest/download/reG2-linux-x86_64.AppImage), or [Flatpak](https://github.com/reG2-project/reG2/releases/latest/download/reG2-linux-x86_64.flatpak), or [tar.gz](https://github.com/reG2-project/reG2/releases/latest/download/reG2-linux-x86_64.tar.gz) |
 | <img src="https://cdn.simpleicons.org/apple/8b949e" width="18" height="18" alt=""> macOS 11 or later (Apple Silicon and Intel) | [reG2-macos-universal.zip](https://github.com/reG2-project/reG2/releases/latest/download/reG2-macos-universal.zip) |
+| <img src="https://cdn.simpleicons.org/android/8b949e" width="18" height="18" alt=""> Android 8.0 or later (arm64) | [reG2-android-arm64-v8a.apk](https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk), or [Obtainium](https://github.com/ImranR98/Obtainium) with `https://github.com/reG2-project/reG2` |
 | Web browser | [Play in your browser](https://reg2-project.github.io/reG2/play/), with your own GTA2 folder (nothing is uploaded) |
 | <img src="docs/images/icons/3ds.svg" width="18" height="18" alt=""> Nintendo 3DS (homebrew) | [reG2 3DS](https://github.com/reG2-project/reG2-3DS), its own repository |
 
@@ -59,6 +60,9 @@ All releases are on the [releases page](https://github.com/reG2-project/reG2/rel
   libraries every Linux desktop already has.
 - **macOS:** untested, as I don't have a Mac: the builds come straight from GitHub's CI, so please tell
   me if it works. The app isn't signed by Apple, so the first time, right-click it and choose Open.
+- **Android:** install the APK and allow installs from that source when asked, or add this repository in
+  Obtainium to get the updates. On first start, pick the free installer, a .zip of the game or the CD's .iso in the
+  system's file dialog.
 
 On first start reG2 asks for the game files: it can copy an existing GTA2 install, or install from the
 free Rockstar Classics installer or the CD. Saves and settings go in your user folder: see [Where files go](#where-files-go).
@@ -104,6 +108,8 @@ the gamepad.
 - **Twin stick** (CONTROLS > TWIN STICK), in the style of Hotline Miami: move with one stick or WASD, aim
   with the other or the mouse. Shots go where you aim and the camera leads a little ahead the way you aim;
   hold Shift (LT on a pad) to look out toward the cursor. The turrets of the fire truck, tank and gun jeep aim the same way.
+- **Touch** (Android): a stick and buttons on foot, a steering bar with GAS and BRAKE in vehicles, two sticks with
+  twin stick. They hide while a gamepad or keyboard is used.
 
 ![Twin stick](docs/images/pc_twin_stick.gif)
 
@@ -180,6 +186,7 @@ goes in the game's `recompdata` folder instead.
 | Linux (AppImage, tar.gz) | `~/.local/share/reG2/` |
 | Linux (Flatpak) | `~/.var/app/io.github.reG2_project.reG2/data/reG2/` |
 | macOS | `~/Library/Application Support/reG2/` |
+| Android | `Android/data/io.github.reG2_project.reG2/files/game/` (removed with the app) |
 
 ## Building
 
