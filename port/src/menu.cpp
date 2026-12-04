@@ -751,14 +751,14 @@ void DrawSlider(const Slider& slider, f32 x, f32 y, bool selected, bool dim)
     Rect(knob - 3, middle - 7, knob + 3, middle + 7, colour);
 }
 
-// What a network game turns off (port/docs/netcode.md): TWIN STICK and MINIMAP with their settings, and ZOOM.
+// What a network game turns off (port/docs/netcode.md): TWIN STICK and MINIMAP with their settings, and the camera's.
 bool OffInNetworkGame(const Item& item)
 {
     const PortSettings::Id id = static_cast<PortSettings::Id>(item.mArg);
     const PortSettings::Id need = PortSettings::Requirement(id);
     return sNetwork && item.mKind == kSetting &&
-        (id == PortSettings::kControls || id == PortSettings::kZoom || id == PortSettings::kMinimap || need == PortSettings::kControls ||
-         need == PortSettings::kMinimap);
+        (id == PortSettings::kControls || id == PortSettings::kZoom || id == PortSettings::kCarZoom || id == PortSettings::kCarCamera ||
+         id == PortSettings::kMinimap || need == PortSettings::kControls || need == PortSettings::kMinimap);
 }
 
 bool IsEnabled(const Item& item)

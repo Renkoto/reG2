@@ -230,6 +230,16 @@ Fix16 PortViewWidthFactor();
 Fix16 PortCameraZoom(Fix16 zoom);
 // A network game's zoom step, the same for every player, instead of the setting.
 void PortSetNetworkCameraZoom(s32 step);
+// CAR CAMERA, ORIGINAL in a network game or a replay.
+enum PortCarCameraMode
+{
+    kPortCarCameraOriginal,
+    kPortCarCameraCentred,
+    kPortCarCameraLocked,
+};
+s32 PortCarCamera();
+// A camera zoom for following a ped in a car, with CAR ZOOM's steps.
+Fix16 PortCarCameraZoom(Fix16 zoom);
 // The HUD's scale on a screen of that size, with the HUD scale and safe area settings.
 Fix16 PortHudUiScale(u32 width, u32 height);
 // The 640x480 layout's scale that fits the screen, without the HUD settings.

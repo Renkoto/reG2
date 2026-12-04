@@ -321,7 +321,21 @@ void Camera::ApplyCarVelocityCameraOffset(Car* pCar, Fix16* pOutX, Fix16* pOutY,
 
     if (speed > kFpOneAndHalf)
     {
+#if defined(GTA2_PORT)
+        // Port: CAR CAMERA, CENTRED keeps the car at the screen's centre and LOCKED also the view's height.
+        const s32 carCamera = PortCarCamera();
+        if (carCamera == kPortCarCameraLocked)
+        {
+            return;
+        }
         *pOutZ += speed;
+        if (carCamera == kPortCarCameraCentred)
+        {
+            return;
+        }
+#else
+        *pOutZ += speed;
+#endif
 
         if (!pCar->IsTrainModel() && !pCar->IsTank())
         {
@@ -688,6 +702,11 @@ void Camera::UpdateFollowPedCamera(Ped* pPed)
         }
         Camera::ApplyPanOffset(pPed, xpos, ypos, zposToUse);
 #if defined(GTA2_PORT)
+        // Port: CAR ZOOM, the zoom in a car.
+        if (pCar)
+        {
+            zoom = PortCarCameraZoom(zoom);
+        }
         // Port: TWIN STICK's AIM CAMERA moves the camera's target toward the aim on foot.
         PortTwinStick::AimCamera(this, pPed, xpos, ypos);
 #endif

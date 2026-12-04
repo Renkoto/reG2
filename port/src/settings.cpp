@@ -60,16 +60,16 @@ const Id kGraphicsSettings[] = {kPreset,
 // On the web the page owns full screen, there are no display modes, the frames follow the browser's and
 // there is no OpenAL for 3D sound.
 #if defined(__EMSCRIPTEN__)
-const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kHudGroup, kHudScale, kSafeArea,
+const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea,
                                kMinimap, kMinimapSkin, kMinimapOnly};
 #else
 const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kDisplayMode, kVsync, kFrameLimit, kShowFps,
-                               kViewGroup, kBrightness, kZoom, kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin,
+                               kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin,
                                kMinimapOnly};
 #endif
 #else
 const Id kGraphicsSettings[] = {kHeadlights, kLightEffects};
-const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kHudGroup, kHudScale,
+const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale,
                                kSafeArea};
 #endif
 const s32 kNumGraphicsSettings = sizeof(kGraphicsSettings) / sizeof(kGraphicsSettings[0]);
@@ -86,7 +86,7 @@ namespace
 const wchar_t* const kNames[kCount] = {L"SOUND EFFECTS", L"MUSIC", L"3D SOUND", L"TEXT SPEED", L"LANGUAGE",
                                        L"FULL SCREEN", L"BRIGHTNESS", L"LIGHTING", L"EXPLODING SCORES", L"FRAME LIMIT",
                                        L"TRUE COLOUR", L"BLOOM", L"PIXEL LIGHTING", L"CAR HEADLIGHTS",
-                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE"};
+                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM"};
 const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD"};
 
 struct Language
@@ -107,6 +107,9 @@ const s32 kNumTextureFilters = sizeof(kTextureFilters) / sizeof(kTextureFilters[
 // In the order of PortMinimap's kSkins (minimap.cpp).
 const wchar_t* const kMinimapSkins[] = {L"SCANNER", L"RADAR"};
 const s32 kNumMinimapSkins = sizeof(kMinimapSkins) / sizeof(kMinimapSkins[0]);
+// In the order of PortCarCameraMode.
+const wchar_t* const kCarCameras[] = {L"ORIGINAL", L"CENTRED", L"LOCKED"};
+const s32 kNumCarCameras = sizeof(kCarCameras) / sizeof(kCarCameras[0]);
 const s32 kMsaaValues[] = {0, 2, 4, 8};
 const s32 kNumMsaaValues = sizeof(kMsaaValues) / sizeof(kMsaaValues[0]);
 
@@ -328,6 +331,24 @@ const Translation kTranslations[] = {
     {L"PIXEL LIGHTING", NULL, {L"ECLAIRAGE PIXEL", L"PIXEL-LICHT", L"LUCE PER PIXEL", L"LUZ POR PÍXEL"}},
     {L"CAR HEADLIGHTS", NULL, {L"PHARES", L"SCHEINWERFER", L"FARI", L"FAROS"}},
     {L"CAMERA ZOOM", NULL, {L"ZOOM CAMERA", L"KAMERAZOOM", L"ZOOM CAMERA", L"ZOOM CÁMARA"}},
+    {L"CAR ZOOM", NULL, {L"ZOOM VOITURE", L"FAHRZEUGZOOM", L"ZOOM VEICOLO", L"ZOOM COCHE"}},
+    {L"IN A CAR, CAMERA ZOOM PLUS THESE STEPS: BELOW 0 SEES FURTHER", NULL,
+     {L"EN VOITURE, LE ZOOM CAMERA PLUS CES CRANS : SOUS 0 VOIT PLUS LOIN",
+      L"IM AUTO DER KAMERAZOOM PLUS DIESE STUFEN: UNTER 0 SIEHT WEITER",
+      L"IN AUTO, LO ZOOM CAMERA PIÙ QUESTI SCATTI: SOTTO 0 VEDE PIÙ LONTANO",
+      L"EN COCHE, EL ZOOM CÁMARA MÁS ESTOS PASOS: BAJO 0 VE MÁS LEJOS"}},
+    {L"CAR CAMERA", NULL, {L"CAMERA VOITURE", L"AUTOKAMERA", L"CAMERA AUTO", L"CÁMARA COCHE"}},
+    {L"CENTRED", NULL, {L"CENTREE", L"ZENTRIERT", L"CENTRATA", L"CENTRADA"}},
+    {L"LOCKED", NULL, {L"FIXE", L"FEST", L"FISSA", L"FIJA"}},
+    {L"THE VIEW LOOKS AHEAD OF THE CAR AND RISES WITH SPEED", NULL,
+     {L"LA VUE REGARDE DEVANT LA VOITURE ET MONTE AVEC LA VITESSE", L"DIE SICHT SCHAUT VOR DAS AUTO UND STEIGT MIT DEM TEMPO",
+      L"LA VISTA GUARDA DAVANTI ALL'AUTO E SALE CON LA VELOCITÀ", L"LA VISTA MIRA DELANTE DEL COCHE Y SUBE CON LA VELOCIDAD"}},
+    {L"THE CAR STAYS AT THE CENTRE, THE VIEW RISES WITH SPEED", NULL,
+     {L"LA VOITURE RESTE AU CENTRE, LA VUE MONTE AVEC LA VITESSE", L"DAS AUTO BLEIBT IN DER MITTE, DIE SICHT STEIGT MIT DEM TEMPO",
+      L"L'AUTO RESTA AL CENTRO, LA VISTA SALE CON LA VELOCITÀ", L"EL COCHE SE QUEDA EN EL CENTRO, LA VISTA SUBE CON LA VELOCIDAD"}},
+    {L"THE CAR STAYS AT THE CENTRE, THE VIEW AT ONE HEIGHT", NULL,
+     {L"LA VOITURE RESTE AU CENTRE, LA VUE A UNE SEULE HAUTEUR", L"DAS AUTO BLEIBT IN DER MITTE, DIE SICHT AUF EINER HÖHE",
+      L"L'AUTO RESTA AL CENTRO, LA VISTA A UNA SOLA ALTEZZA", L"EL COCHE SE QUEDA EN EL CENTRO, LA VISTA A UNA SOLA ALTURA"}},
     {L"LIGHT EFFECTS", NULL, {L"EFFETS LUMINEUX", L"LICHTEFFEKTE", L"EFFETTI LUCE", L"EFECTOS DE LUZ"}},
     {L"TEXTURE FILTERING", NULL, {L"FILTRAGE TEXTURES", L"TEXTURFILTER", L"FILTRO TEXTURE", L"FILTRADO TEXTURAS"}},
     {L"BILINEAR", NULL, {L"BILINEAIRE", L"BILINEAR", L"BILINEARE", L"BILINEAL"}},
@@ -606,6 +627,10 @@ const char* ScreenName(Id id)
             return "port_minimap_only";
         case kMinimapSkin:
             return "port_minimap_skin";
+        case kCarCamera:
+            return "port_car_camera";
+        case kCarZoom:
+            return "port_car_zoom";
         default:
             return "car_headlights";
     }
@@ -715,6 +740,16 @@ s32 Zoom()
         SetZoom(Screen(kZoom));
     }
     return sZoom;
+}
+
+s32 CarZoom()
+{
+    return Clamp(Screen(kCarZoom), kMinZoom, kMaxZoom);
+}
+
+s32 CarCamera()
+{
+    return Clamp(Screen(kCarCamera), 0, kNumCarCameras - 1);
 }
 
 // HUD SCALE in percent, by steps of 10; SAFE AREA in percent. Cached: each HUD element reads them.
@@ -1151,6 +1186,15 @@ const wchar_t* Help(Id id)
                               : L"THE GAME'S ARROWS AS ALWAYS, WITH THE MINIMAP";
         case kMinimapSkin:
             return MinimapSkin() ? L"A PLAIN ROUND RADAR, AS IN GTA3" : L"A POLICE SCANNER IN THE STYLE OF THE HUD";
+        case kCarZoom:
+            return L"IN A CAR, CAMERA ZOOM PLUS THESE STEPS: BELOW 0 SEES FURTHER";
+        case kCarCamera:
+        {
+            static const wchar_t* const kHelp[] = {L"THE VIEW LOOKS AHEAD OF THE CAR AND RISES WITH SPEED",
+                                                   L"THE CAR STAYS AT THE CENTRE, THE VIEW RISES WITH SPEED",
+                                                   L"THE CAR STAYS AT THE CENTRE, THE VIEW AT ONE HEIGHT"};
+            return kHelp[CarCamera()];
+        }
 #if defined(GTA2_PORT_SDL)
         case kPreset:
         {
@@ -1253,6 +1297,11 @@ bool Range(Id id, s32* pMin, s32* pMax, s32* pValue)
             *pMin = kMinZoom;
             *pMax = kMaxZoom;
             *pValue = Zoom();
+            return true;
+        case kCarZoom:
+            *pMin = kMinZoom;
+            *pMax = kMaxZoom;
+            *pValue = CarZoom();
             return true;
         case kHudScale:
             *pMin = kMinHudScale / 10;
@@ -1361,6 +1410,12 @@ void Value(Id id, wchar_t* pOut)
             break;
         case kZoom:
             swprintf(pOut, L"%d", Zoom());
+            break;
+        case kCarZoom:
+            swprintf(pOut, L"%d", CarZoom());
+            break;
+        case kCarCamera:
+            wcscpy(pOut, Translate(kCarCameras[CarCamera()]));
             break;
         case kHudScale:
             swprintf(pOut, L"%d", HudScalePercent());
@@ -1623,6 +1678,12 @@ void Change(Id id, s32 delta)
             SetZoom(Zoom() + delta);
             gRegistry.Set_Screen_Setting(ScreenName(id), sZoom);
             break;
+        case kCarZoom:
+            gRegistry.Set_Screen_Setting(ScreenName(id), Clamp(CarZoom() + delta, kMinZoom, kMaxZoom));
+            break;
+        case kCarCamera:
+            gRegistry.Set_Screen_Setting(ScreenName(id), Wrap(CarCamera() + delta, kNumCarCameras));
+            break;
         case kHudScale:
             sHudScale = Clamp(HudScalePercent() + delta * 10, kMinHudScale, kMaxHudScale);
             gRegistry.Set_Screen_Setting(ScreenName(id), sHudScale);
@@ -1678,4 +1739,20 @@ Fix16 PortCameraZoom(Fix16 zoom)
 void PortSetNetworkCameraZoom(s32 step)
 {
     PortSettings::sNetworkZoomFactor = PortSettings::ZoomFactor(step);
+}
+
+// The camera decides where traffic spawns: a network game's ends and a replay's recording must have the same.
+s32 PortCarCamera()
+{
+    return bStartNetworkGame || PortSaves::Replaying() ? kPortCarCameraOriginal : PortSettings::CarCamera();
+}
+
+Fix16 PortCarCameraZoom(Fix16 zoom)
+{
+    if (bStartNetworkGame || PortSaves::Replaying() || !PortSettings::CarZoom())
+    {
+        return zoom;
+    }
+    const s32 step = PortSettings::Clamp(PortSettings::Zoom() + PortSettings::CarZoom(), PortSettings::kMinZoom, PortSettings::kMaxZoom);
+    return zoom * PortSettings::ZoomFactor(step) / PortSettings::sZoomFactor;
 }

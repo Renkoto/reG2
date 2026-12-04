@@ -52,6 +52,8 @@ enum Id
     kMinimap,
     kMinimapOnly,
     kMinimapSkin,
+    kCarCamera,
+    kCarZoom,
     kCount,
     // Group titles in the pages' lists: the settings after one, up to the next, are under it.
     kSavesGroup,
