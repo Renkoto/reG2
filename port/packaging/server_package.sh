@@ -16,7 +16,7 @@ case $PKG in
         unzip -q "$PKG" -d "$T"
         mkdir -p "$D"
         mv "$T/$GAME/licenses" "$D/"
-        rm "$D/licenses/OpenAL-Soft.txt"
+        rm -f "$D/licenses/OpenAL-Soft.txt" "$D/licenses/ANGLE.txt" "$D/licenses/abseil-cpp.txt"
         mv "$T/$GAME/reg2.exe" "$D/reg2-server.exe"
         # The console subsystem (3) for the GUI's (2): the log in a console window, which Ctrl-C or closing stops
         PE=$(od -An -tu4 -j60 -N4 "$D/reg2-server.exe" | tr -d ' ')

@@ -1,9 +1,9 @@
 #!/bin/sh
 # deps.sh <linux32|linux64|mingw32|mingw64|macos> <downloads> <prefix> <build dir>: SDL3, OpenAL Soft, unshield,
-# libarchive, zlib and xz from the sources of versions.sh, installed into <prefix>. SDL3 is static on Linux and
-# Windows (it still loads X11, Wayland and the sound libraries at run time). linux32 and linux64 build them
-# against the Debian 11 system root of sysroot.sh, made in <prefix>/sysroot; macos as universal libraries (arm64
-# and x86_64) for MACOSX_DEPLOYMENT_TARGET.
+# libarchive, zlib and xz from the sources of versions.sh, installed into <prefix>, and for mingw64 ANGLE's DLLs.
+# SDL3 is static on Linux and Windows (it still loads X11, Wayland and the sound libraries at run time). linux32 and
+# linux64 build them against the Debian 11 system root of sysroot.sh, made in <prefix>/sysroot; macos as universal
+# libraries (arm64 and x86_64) for MACOSX_DEPLOYMENT_TARGET.
 set -eu
 T=$1; DL=$2; P=$3; B=$4
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -140,6 +140,14 @@ cp "$PORT/3rdParty/libbink/LICENSE" "$P/licenses/libbink.txt"
 cp "$PORT/LICENSE" "$P/licenses/reG2.txt"
 cp "$PORT/NOTICE" "$P/licenses/reG2-NOTICE.txt"
 cp "$B/SDL3-3.4.18/LICENSE.txt" "$P/licenses/SDL3.txt"
+# ANGLE (upstream ANGLE built weekly by mmozeiko/build-angle, commit b81797b0): OpenGL ES 3.0 on Direct3D 11, for the
+# drivers without OpenGL 3.3 (renderer/sdl_gl_context.cpp). Its static C runtime needs no other DLL.
+if [ "$T" = mingw64 ]; then
+    mkdir -p "$B/angle" "$P/bin"
+    unzip -q -o "$DL/angle-x64-2026-11-29.zip" -d "$B/angle"
+    cp "$B/angle/angle-x64/bin/libEGL.dll" "$B/angle/angle-x64/bin/libGLESv2.dll" "$P/bin/"
+    cp "$HERE/windows/licenses/"*.txt "$P/licenses/"
+fi
 if [ "$T" = macos ]; then
     for f in "$P"/lib/*.a "$P"/lib/*.dylib; do
         [ -L "$f" ] && continue
