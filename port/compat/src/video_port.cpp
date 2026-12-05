@@ -548,13 +548,14 @@ VID_EXPORT s32 GTA2_CC Vid_SetMode(SVideo* pVideo, HWND hWnd, s32 modeId)
         IGLContext* pCtx = CreateGLContext(pWindow, &pError);
         if (!pCtx || !pSys->AttachContext(pCtx, &pError))
         {
-            SDL_Log("OpenGL ES 3.0 initialisation failed: %s", pError);
+            SDL_Log("OpenGL initialisation failed: %s", pError);
             const std::string shown = port_WithLogPath(pError);
             if (!port_NoMessageBox())
             {
-                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenGL ES 3.0 initialisation failed", shown.c_str(), pWindow);
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenGL initialisation failed", shown.c_str(), pWindow);
             }
-            return 1;
+            // The game would follow with its own "Failed to set fullscreen videomode" box, which says nothing more.
+            exit(EXIT_FAILURE);
         }
         port_ApplyVsync();
         const GLRenderer& renderer = pSys->Renderer();
