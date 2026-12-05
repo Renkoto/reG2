@@ -207,6 +207,11 @@ HWND WINAPI CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD
         SetGLWindowAttributes();
     }
     SDL_Window* pSdl = SDL_CreateWindow(title, windowW, windowH, flags);
+    if (!pSdl && !port_Headless() && SetGLWindowFallbackAttributes())
+    {
+        SDL_Log("Window %dx%d for OpenGL ES: %s", windowW, windowH, SDL_GetError());
+        pSdl = SDL_CreateWindow(title, windowW, windowH, flags);
+    }
     if (!pSdl)
     {
         SDL_Log("Window %dx%d: %s", windowW, windowH, SDL_GetError());
