@@ -198,6 +198,7 @@ as before.
 - reG2 is built on [gta2_re](https://github.com/CriminalRETeam/gta2_re) by the CriminalRETeam, and the
   credit for the game code goes to them: they rebuilt GTA2 (PC, version 10.5) function by function, in C++
   that compiles back to the original machine code.
+- reG2's own code (port/) is written with AI coding tools (Claude), directed, played and checked by hand.
 - [SDL3](https://libsdl.org), [OpenAL Soft](https://openal-soft.org).
 - Some of the crash fixes come from the community, among them [Vike's GTA2 11.44](https://gtamp.com/gta2/) patch.
 - The logo uses the [Michroma](https://github.com/googlefonts/Michroma-font) font (OFL).
