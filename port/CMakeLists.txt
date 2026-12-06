@@ -221,7 +221,7 @@ else()
     endif()
     option(GTA2_UPDATE_CHECK "Look for a newer release on GitHub at start, through the system's HTTPS client" ON)
     if(GTA2_UPDATE_CHECK)
-        # naett (3rdParty/naett/README.md), vendored unmodified: its warnings stay off.
+        # naett (3rdParty/naett/README.md), vendored: its warnings stay off.
         file(GLOB naett_src ${CMAKE_CURRENT_LIST_DIR}/3rdParty/naett/src/*.c)
         add_library(naett STATIC ${naett_src})
         set_target_properties(naett PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)

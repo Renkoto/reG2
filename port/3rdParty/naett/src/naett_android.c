@@ -191,6 +191,8 @@ static void* processRequest(void* data) {
     jobject methodString = (*env)->NewStringUTF(env, req->options.method);
     voidCall(env, connection, "setRequestMethod", "(Ljava/lang/String;)V", methodString);
     voidCall(env, connection, "setConnectTimeout", "(I)V", req->options.timeoutMS);
+    // reG2: a server that stops sending would otherwise hold the worker forever (ngspades).
+    voidCall(env, connection, "setReadTimeout", "(I)V", req->options.timeoutMS * 3);
     voidCall(env, connection, "setInstanceFollowRedirects", "(Z)V", 1);
 
     voidCall(env, connection, "connect", "()V");
@@ -273,6 +275,11 @@ static void* processRequest(void* data) {
     }
 
     int statusCode = intCall(env, connection, "getResponseCode", "()I");
+    // reG2: getResponseCode throws for an answer that is not HTTP (ngspades).
+    if (catch (env)) {
+        res->code = naettProtocolError;
+        goto finally;
+    }
 
     jobject inputStream = NULL;
 
@@ -283,6 +290,11 @@ static void* processRequest(void* data) {
     }
     if (catch (env)) {
         res->code = naettProtocolError;
+        goto finally;
+    }
+    if (inputStream == NULL) {
+        // reG2: an error answer may have no body at all, and keeps its status (ngspades).
+        res->code = statusCode;
         goto finally;
     }
 
