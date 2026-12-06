@@ -75,11 +75,16 @@ void Widen(const char* pText, wchar_t* pOut)
 }
 
 #if defined(GTA2_UPDATE_CHECK)
-// x.y.z as one number, 0 if the text does not start with one.
+// x.y.z as one number, 0 if the text does not start with one whose parts are 0 to 999.
 s32 VersionNumber(const char* pText)
 {
     s32 x, y, z;
-    return sscanf(pText, "%d.%d.%d", &x, &y, &z) == 3 ? x * 1000000 + y * 1000 + z : 0;
+    s32 length = 0;
+    if (sscanf(pText, "%3d.%3d.%3d%n", &x, &y, &z, &length) != 3 || isdigit(static_cast<unsigned char>(pText[length])))
+    {
+        return 0;
+    }
+    return x >= 0 && y >= 0 && z >= 0 ? x * 1000000 + y * 1000 + z : 0;
 }
 
 // The latest release's version number, -1 while it is fetched, and the day it is fetched on.
