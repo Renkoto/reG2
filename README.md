@@ -21,7 +21,9 @@ controls and more, each one optional and tuned to feel like it was always part o
 
 You need your own copy of GTA2 for PC. The free 2004 release works.
 
-![Downtown at night](docs/images/pc_night_street.png)
+**[▶ Watch the trailer (4K 60 fps)](https://youtu.be/Zov_DqJP3VU)**
+
+[![Downtown at night](docs/images/pc_night_street.png)](https://youtu.be/Zov_DqJP3VU)
 
 ## Why reG2
 
