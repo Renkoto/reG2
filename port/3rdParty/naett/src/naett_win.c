@@ -6,6 +6,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <winhttp.h>
+
+// reG2: missing from older SDK headers.
+#ifndef WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+#define WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY 4
+#endif
+
 #include <assert.h>
 #include <tchar.h>
 
@@ -285,11 +291,19 @@ int naettPlatformInitRequest(InternalRequest* req) {
     }
 
     LPWSTR uaBuf = winFromUTF8(req->options.userAgent ? req->options.userAgent : NAETT_UA);
+    // reG2: the system's proxy settings, on Windows 8.1 and later; without a proxy on older ones.
     req->session = WinHttpOpen(uaBuf,
-        WINHTTP_ACCESS_TYPE_NO_PROXY,
+        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
         WINHTTP_NO_PROXY_NAME,
         WINHTTP_NO_PROXY_BYPASS,
         WINHTTP_FLAG_ASYNC);
+    if (!req->session) {
+        req->session = WinHttpOpen(uaBuf,
+            WINHTTP_ACCESS_TYPE_NO_PROXY,
+            WINHTTP_NO_PROXY_NAME,
+            WINHTTP_NO_PROXY_BYPASS,
+            WINHTTP_FLAG_ASYNC);
+    }
     free(uaBuf);
 
     if (!req->session) {

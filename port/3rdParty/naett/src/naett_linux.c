@@ -53,8 +53,12 @@ static void* curlWorker(void* data) {
             break;
         }
 
-        struct CURLMsg* message = curl_multi_info_read(mc, &messagesLeft);
-        if (message && message->msg == CURLMSG_DONE) {
+        // reG2: every finished transfer of this round, not one a round (ngspades).
+        struct CURLMsg* message;
+        while ((message = curl_multi_info_read(mc, &messagesLeft)) != NULL) {
+            if (message->msg != CURLMSG_DONE) {
+                continue;
+            }
             CURL* handle = message->easy_handle;
             InternalResponse* res = NULL;
             curl_easy_getinfo(handle, CURLINFO_PRIVATE, (char**)&res);
@@ -63,7 +67,8 @@ static void* curlWorker(void* data) {
             // gets away with it because the next field happens to absorb the zeroes.
             long responseCode = 0;
             curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &responseCode);
-            res->code = (int)responseCode;
+            // reG2: a failed transfer (timeout, aborted write, TLS) is an error, whatever status came first (ngspades).
+            res->code = message->data.result == CURLE_OK ? (int)responseCode : naettConnectionError;
             naettSetComplete(res);
             // PPSSPP: curl wants the easy handle out of the multi before it's cleaned up.
             curl_multi_remove_handle(mc, handle);
@@ -260,6 +265,19 @@ void naettPlatformMakeRequest(InternalResponse* res) {
     curl_easy_setopt(c, CURLOPT_HEADERDATA, res);
 
     curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+    // reG2: redirects to HTTPS only, at most 5. The loaded libcurl may predate CURLOPT_REDIR_PROTOCOLS_STR (7.85).
+    curl_easy_setopt(c, CURLOPT_MAXREDIRS, 5L);
+#if LIBCURL_VERSION_NUM >= 0x075500
+    if (curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS_STR, "https") != CURLE_OK)
+#endif
+    {
+        curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+    }
+    // reG2: a read timeout, as on the other backends: under 1 byte/s for the timeout's length fails.
+    if (req->options.timeoutMS > 0) {
+        curl_easy_setopt(c, CURLOPT_LOW_SPEED_LIMIT, 1L);
+        curl_easy_setopt(c, CURLOPT_LOW_SPEED_TIME, (long)((req->options.timeoutMS + 999) / 1000));
+    }
 
     int bodySize = res->request->options.bodyReader(NULL, 0, res->request->options.bodyReaderData);
     curl_easy_setopt(c, CURLOPT_POSTFIELDSIZE, (long)bodySize);

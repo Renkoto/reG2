@@ -19,3 +19,7 @@ Marked `reG2:` in the source. Items marked (ngspades) follow https://github.com/
 - Android: a read timeout of three times the connection timeout (ngspades).
 - Android: an exception from `getResponseCode` fails the request (ngspades).
 - Android: an error answer without a body keeps its status, with an empty body (ngspades).
+- Linux: a transfer that fails (timeout, refused write, TLS) completes with `naettConnectionError`, and every finished
+  transfer is collected in each round (ngspades).
+- Linux: a read timeout (under 1 byte/s for the connection timeout's length), redirects to HTTPS only and at most 5;
+  `CURLOPT_REDIR_PROTOCOLS_STR`, else the older bitmask for a libcurl before 7.85.
