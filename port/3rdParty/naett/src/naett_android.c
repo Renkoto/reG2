@@ -326,6 +326,11 @@ static void* processRequest(void* data) {
     res->code = statusCode;
 
 finally:
+    // reG2: the socket closes here rather than when the collector finds the connection, so a
+    // request stopped early (body writer, error) does not keep the server sending.
+    (*env)->ExceptionClear(env);
+    voidCall(env, connection, "disconnect", "()V");
+    (*env)->ExceptionClear(env);
     naettSetComplete(res);
     (*env)->PopLocalFrame(env, NULL);
     JavaVM* vm = getVM();
