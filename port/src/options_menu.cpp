@@ -91,13 +91,39 @@ s32 VersionNumber(const char* pText)
 SDL_AtomicInt sLatest;
 s32 sFetchDay = -1;
 
+// The response's body, at most 64 KB (GitHub's answer is about 10 KB).
+struct UpdateBody
+{
+    s32 mSize;
+    char mText[64 * 1024 + 1];
+};
+
+// A short write past the cap makes naett stop the transfer, in every backend.
+int WriteUpdateBody(const void* pData, int bytes, void* pUser)
+{
+    UpdateBody* pBody = static_cast<UpdateBody*>(pUser);
+    if (bytes <= 0 || bytes > 64 * 1024 - pBody->mSize)
+    {
+        return 0;
+    }
+    SDL_memcpy(pBody->mText + pBody->mSize, pData, bytes);
+    pBody->mSize += bytes;
+    return bytes;
+}
+
 // GTA2_UPDATE_URL replaces GitHub's API in tests.
 int SDLCALL FetchLatest(void*)
 {
     const char* url = SDL_getenv("GTA2_UPDATE_URL") ? SDL_getenv("GTA2_UPDATE_URL") : "https://api.github.com/repos/reG2-project/reG2/releases/latest";
+    UpdateBody* pBody = static_cast<UpdateBody*>(SDL_calloc(1, sizeof(UpdateBody)));
+    if (!pBody)
+    {
+        SDL_SetAtomicInt(&sLatest, 0);
+        return 0;
+    }
     // GitHub's API refuses requests without a User-Agent.
     const naettOption* options[] = {naettUserAgent("reG2/" GTA2_VERSION), naettHeader("Accept", "application/vnd.github+json"),
-                                    naettTimeout(10000)};
+                                    naettTimeout(10000), naettBodyWriter(WriteUpdateBody, pBody)};
     naettReq* pRequest = naettRequestWithOptions(url, SDL_arraysize(options), options);
     naettRes* pResponse = pRequest ? naettMake(pRequest) : NULL;
     // naettTimeout bounds the connection only: the whole request gets 10 s too.
@@ -106,19 +132,15 @@ int SDLCALL FetchLatest(void*)
     {
         SDL_Delay(50);
     }
-    char* pOut = NULL;
+    const char* pTag = NULL;
     if (pResponse && naettComplete(pResponse) && naettGetStatus(pResponse) == 200)
     {
-        s32 size = 0;
-        const void* pBody = naettGetBody(pResponse, &size);
-        pOut = static_cast<char*>(SDL_malloc(size + 1));
-        if (pOut)
-        {
-            SDL_memcpy(pOut, pBody, size);
-            pOut[size] = 0;
-        }
+        pBody->mText[pBody->mSize] = 0;
+        pTag = SDL_strstr(pBody->mText, "\"tag_name\"");
+        pTag = pTag ? SDL_strstr(pTag + 10, "\"v") : NULL;
     }
-    // A response must be complete before it is closed: one still running is left to end on its own.
+    SDL_SetAtomicInt(&sLatest, pTag ? VersionNumber(pTag + 2) : 0);
+    // A response must be complete before it is closed: one still running is left to end on its own, with its body.
     if (!pResponse || naettComplete(pResponse))
     {
         if (pResponse)
@@ -129,11 +151,8 @@ int SDLCALL FetchLatest(void*)
         {
             naettFree(pRequest);
         }
+        SDL_free(pBody);
     }
-    const char* pTag = pOut ? SDL_strstr(pOut, "\"tag_name\"") : NULL;
-    pTag = pTag ? SDL_strstr(pTag + 10, "\"v") : NULL;
-    SDL_SetAtomicInt(&sLatest, pTag ? VersionNumber(pTag + 2) : 0);
-    SDL_free(pOut);
     return 0;
 }
 
