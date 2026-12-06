@@ -435,8 +435,9 @@ To release:
    generated from the pull requests since the last release.
 3. Edit the notes if needed, then Publish release.
 
-The start menu looks for a newer release at most once a day (`curl`, else `wget`, on
-`api.github.com/repos/reG2-project/reG2/releases/latest`), and shows it beside the version: a click opens the
+The start menu looks for a newer release at most once a day (`api.github.com/repos/reG2-project/reG2/releases/latest`,
+through the system's HTTPS client with [naett](3rdParty/naett/README.md): WinHTTP, NSURLSession, Android's
+`java.net`, or libcurl on Linux when it is installed), and shows it beside the version: a click opens the
 release's page. OPTIONS, GAME, CHECK FOR UPDATES turns it off; `-DGTA2_UPDATE_CHECK=OFF` leaves it out, as in the
 Flatpak. `GTA2_UPDATE_URL` replaces the API's URL, for tests.
 

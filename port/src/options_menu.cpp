@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 #if defined(GTA2_UPDATE_CHECK)
+#include "naett.h"
 #include "registry.hpp"
 #include <SDL3/SDL.h>
 #endif
@@ -85,25 +86,44 @@ s32 VersionNumber(const char* pText)
 SDL_AtomicInt sLatest;
 s32 sFetchDay = -1;
 
-// With curl, else wget. GTA2_UPDATE_URL replaces GitHub's API in tests.
+// GTA2_UPDATE_URL replaces GitHub's API in tests.
 int SDLCALL FetchLatest(void*)
 {
     const char* url = SDL_getenv("GTA2_UPDATE_URL") ? SDL_getenv("GTA2_UPDATE_URL") : "https://api.github.com/repos/reG2-project/reG2/releases/latest";
-    const char* commands[][6] = {{"curl", "-fsSL", "--max-time", "10", url, NULL}, {"wget", "-qO-", "--timeout=10", url, NULL}};
-    char* pOut = NULL;
-    for (s32 i = 0; i < 2 && !pOut; i++)
+    // GitHub's API refuses requests without a User-Agent.
+    const naettOption* options[] = {naettUserAgent("reG2/" GTA2_VERSION), naettHeader("Accept", "application/vnd.github+json"),
+                                    naettTimeout(10000)};
+    naettReq* pRequest = naettRequestWithOptions(url, SDL_arraysize(options), options);
+    naettRes* pResponse = pRequest ? naettMake(pRequest) : NULL;
+    // naettTimeout bounds the connection only: the whole request gets 10 s too.
+    const Uint64 end = SDL_GetTicks() + 10000;
+    while (pResponse && !naettComplete(pResponse) && SDL_GetTicks() < end)
     {
-        const SDL_PropertiesID props = SDL_CreateProperties();
-        SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, commands[i]);
-        SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
-#if defined(SDL_PLATFORM_WINDOWS)
-        // Else Windows opens a console window for curl.
-        SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
-#endif
-        SDL_Process* pProcess = SDL_CreateProcessWithProperties(props);
-        SDL_DestroyProperties(props);
-        pOut = pProcess ? static_cast<char*>(SDL_ReadProcess(pProcess, NULL, NULL)) : NULL;
-        SDL_DestroyProcess(pProcess);
+        SDL_Delay(50);
+    }
+    char* pOut = NULL;
+    if (pResponse && naettComplete(pResponse) && naettGetStatus(pResponse) == 200)
+    {
+        s32 size = 0;
+        const void* pBody = naettGetBody(pResponse, &size);
+        pOut = static_cast<char*>(SDL_malloc(size + 1));
+        if (pOut)
+        {
+            SDL_memcpy(pOut, pBody, size);
+            pOut[size] = 0;
+        }
+    }
+    // A response must be complete before it is closed: one still running is left to end on its own.
+    if (!pResponse || naettComplete(pResponse))
+    {
+        if (pResponse)
+        {
+            naettClose(pResponse);
+        }
+        if (pRequest)
+        {
+            naettFree(pRequest);
+        }
     }
     const char* pTag = pOut ? SDL_strstr(pOut, "\"tag_name\"") : NULL;
     pTag = pTag ? SDL_strstr(pTag + 10, "\"v") : NULL;
@@ -126,6 +146,14 @@ void StartUpdateCheck()
     {
         SDL_SetAtomicInt(&sLatest, -1);
         sFetchDay = today;
+#if defined(SDL_PLATFORM_ANDROID)
+        // naett's Android client is Java's, reached through the app's VM.
+        JavaVM* pVm = NULL;
+        static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv())->GetJavaVM(&pVm);
+        naettInit(pVm);
+#else
+        naettInit(NULL);
+#endif
         SDL_DetachThread(SDL_CreateThread(FetchLatest, "update check", NULL));
     }
 }
