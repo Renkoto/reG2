@@ -2,6 +2,7 @@
 #include "gl_funcs.hpp"
 #include "present_log.hpp"
 #include <SDL3/SDL.h>
+#include <string>
 
 #if defined(__EMSCRIPTEN__)
 // The browser shows the canvas once the game's loop yields (port/web/src/web_platform.cpp).
@@ -99,25 +100,110 @@ void SetAttributes(const Attempt& a)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, a.major);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, a.minor);
 }
+
+const char* GLString(GLenum name)
+{
+    PFNGLGETSTRINGPROC getString = reinterpret_cast<PFNGLGETSTRINGPROC>(SDL_GL_GetProcAddress("glGetString"));
+    const char* s = getString ? reinterpret_cast<const char*>(getString(name)) : NULL;
+    return s ? s : "?";
+}
+
+// The attempt the window is made for: SDL gives a window an EGL surface only if it is made for OpenGL ES.
+int sFirst = 0;
+// Why the first attempt failed, for the error box.
+std::string sFirstError;
+
+#if defined(_WIN32)
+// Whether the driver makes an OpenGL 3.3 core context, on a hidden window. Without one, the game window is made for
+// OpenGL ES 3.0, which ANGLE (libEGL.dll and libGLESv2.dll next to the exe) runs on Direct3D 11.
+void ProbeDesktopGL()
+{
+    SetAttributes(kAttempts[0]);
+    SDL_Window* pWindow = SDL_CreateWindow("reG2", 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!pWindow)
+    {
+        SDL_Log("%s: no window: %s", kAttempts[0].name, SDL_GetError());
+        return;
+    }
+    SDL_GLContext ctx = SDL_GL_CreateContext(pWindow);
+    if (ctx)
+    {
+        SDL_GL_DestroyContext(ctx);
+    }
+    else
+    {
+        SDL_Log("%s: %s", kAttempts[0].name, SDL_GetError());
+        sFirstError = std::string("OpenGL 3.3: ") + SDL_GetError();
+        // What the driver offers instead: a context of no particular version.
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 1);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        if (SDL_GLContext legacy = SDL_GL_CreateContext(pWindow))
+        {
+            const std::string version = GLString(GL_VERSION);
+            const std::string renderer = GLString(GL_RENDERER);
+            SDL_Log("The driver's desktop OpenGL: %s, %s, %s", version.c_str(), GLString(GL_VENDOR), renderer.c_str());
+            // Windows' reason is often "The operation completed successfully".
+            sFirstError =
+                "The graphics driver offers OpenGL " + version + " on " + renderer + ", reG2 needs OpenGL 3.3";
+            SDL_GL_DestroyContext(legacy);
+        }
+        if (SDL_SharedObject* pEgl = SDL_LoadObject("libEGL.dll"))
+        {
+            SDL_UnloadObject(pEgl);
+            sFirst = 1;
+            // SDL's own OpenGL ES over WGL (WGL_EXT_create_context_es2_profile) has no window surface for ANGLE.
+            SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+        }
+        else
+        {
+            SDL_Log("No libEGL.dll for OpenGL ES 3.0");
+        }
+    }
+    SDL_DestroyWindow(pWindow);
+}
+#endif
 } // namespace
 
 void SetGLWindowAttributes()
 {
-    SetAttributes(kAttempts[0]);
+#if defined(_WIN32)
+    static bool sProbed = false;
+    if (!sProbed)
+    {
+        sProbed = true;
+        ProbeDesktopGL();
+    }
+#endif
+    SetAttributes(kAttempts[sFirst]);
+}
+
+bool SetGLWindowFallbackAttributes()
+{
+#if defined(_WIN32)
+    if (sFirst == 1)
+    {
+        sFirst = 0;
+        SDL_ResetHint(SDL_HINT_OPENGL_ES_DRIVER);
+        SetAttributes(kAttempts[0]);
+        return true;
+    }
+#endif
+    return false;
 }
 
 IGLContext* CreateGLContext(SDL_Window* pWindow, const char** ppError)
 {
     SDL_GLContext ctx = NULL;
-    for (int i = 0; i < 2 && !ctx; ++i)
+    for (int i = sFirst; i < 2 && !ctx; ++i)
     {
         const Attempt& a = kAttempts[i];
-        if (i > 0)
+        if (i > sFirst)
         {
             SDL_GL_UnloadLibrary();
         }
         SetAttributes(a);
-        if (i == 0 || SDL_GL_LoadLibrary(NULL))
+        if (i == sFirst || SDL_GL_LoadLibrary(NULL))
         {
             ctx = SDL_GL_CreateContext(pWindow);
         }
@@ -128,16 +214,16 @@ IGLContext* CreateGLContext(SDL_Window* pWindow, const char** ppError)
     }
     if (!ctx)
     {
-        *ppError = SDL_GetError();
+        static std::string sError;
+        sError = sFirstError.empty() ? SDL_GetError() : sFirstError;
+#if defined(_WIN32)
+        sError += ".\nUpdating the graphics driver may help.";
+#endif
+        *ppError = sError.c_str();
         return NULL;
     }
-    PFNGLGETSTRINGPROC getString = reinterpret_cast<PFNGLGETSTRINGPROC>(SDL_GL_GetProcAddress("glGetString"));
-    auto glString = [getString](GLenum name) {
-        const char* s = getString ? reinterpret_cast<const char*>(getString(name)) : NULL;
-        return s ? s : "?";
-    };
-    SDL_Log("OpenGL: %s, %s, %s, GLSL %s", glString(GL_VERSION), glString(GL_VENDOR), glString(GL_RENDERER),
-            glString(GL_SHADING_LANGUAGE_VERSION));
+    SDL_Log("OpenGL: %s, %s, %s, GLSL %s", GLString(GL_VERSION), GLString(GL_VENDOR), GLString(GL_RENDERER),
+            GLString(GL_SHADING_LANGUAGE_VERSION));
 #if !defined(__EMSCRIPTEN__)
     // In a browser the page's frames pace the game (web/src/web_platform.cpp); SDL's swap interval there sets a
     // main loop timing the port does not use.

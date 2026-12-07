@@ -20,5 +20,7 @@ struct SDL_Window;
 // Before the window is made: the attributes the first context asks for. SDL picks the window surface's EGL config
 // from them, also when Android makes the surface again on return to the foreground, and the context needs the same.
 void SetGLWindowAttributes();
+// After the window failed to be made: the attributes of the next context to try, or false if none.
+bool SetGLWindowFallbackAttributes();
 // Creates the context on a window made with SDL_WINDOW_OPENGL.
 IGLContext* CreateGLContext(SDL_Window* pWindow, const char** ppError);

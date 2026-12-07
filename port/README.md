@@ -26,6 +26,10 @@ ninja -C build_port
 
 For x64, `toolchain-mingw64-clang.cmake` and the SDK's `x86_64-w64-mingw32` folder.
 
+The renderer asks for OpenGL 3.3 core. A driver without it (Intel HD Graphics 2000 and 3000 stop at 3.1) gets
+OpenGL ES 3.0 from ANGLE on Direct3D 11 instead, if `libEGL.dll` and `libGLESv2.dll` are next to `reg2.exe`, as in
+the x64 package.
+
 ## macOS
 
 Not tested yet. `packaging/deps.sh macos` builds the libraries (SDL3, OpenAL Soft, libarchive, unshield)
@@ -332,6 +336,7 @@ code below keeps its own license. The rest of the repository comes from gta2_re,
 | [libarchive](https://github.com/libarchive/libarchive/releases/tag/v3.8.11) | 3.8.11 | BSD | setup: disc images and archives (linked) |
 | [unshield](https://github.com/twogood/unshield/releases/tag/1.6.2) | 1.6.2 | MIT | setup: InstallShield cabinets (linked) |
 | [ENet](http://enet.bespin.org) | 1.3.18 | MIT | the network game (vendored in `net/enet`) |
+| [ANGLE](https://chromium.googlesource.com/angle/angle) ([build](https://github.com/mmozeiko/build-angle/releases/tag/2026-11-29)) | b81797b0 | BSD, Abseil's Apache 2.0 | Windows: OpenGL ES 3.0 on Direct3D 11 when the driver has no OpenGL 3.3 (loaded at run time) |
 | [zlib](https://github.com/madler/zlib/releases/tag/v1.3.2), [xz](https://github.com/tukaani-project/xz/releases/tag/v5.8.4) | 1.3.2, 5.8.4 | zlib, 0BSD | their compression, where the system has none (MinGW) |
 
 libbink is linked statically, so the LGPL asks that its users can rebuild the game with a changed copy:
@@ -397,8 +402,9 @@ docker run --rm $BWRAP -v $PWD/../fpwork/out:/out:ro -v $PWD/port/packaging:/p:r
 
 The releases are 64-bit:
 
-- Windows: `reG2-windows-x64.zip`, with `reg2.exe` (SDL 3 linked in), `OpenAL32.dll`, this README
-  and the libraries' licences. Built with llvm-mingw on UCRT, part of Windows 10 and later. The exe with
+- Windows: `reG2-windows-x64.zip`, with `reg2.exe` (SDL 3 linked in), `OpenAL32.dll`, ANGLE's
+  `libEGL.dll` and `libGLESv2.dll`, this README and the libraries' licences. Built with llvm-mingw on UCRT, part of
+  Windows 10 and later. The exe with
   its debug information is `work/symbols/reg2-x64.exe` (the `symbols-*` artifact): the frames of a
   crash report in `reG2.log` are module+offset, and the exe's are found with
   `llvm-symbolizer --obj=reg2-x64.exe -f -C 0x<0x140000000 + offset>`.

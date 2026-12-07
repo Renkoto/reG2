@@ -28,6 +28,7 @@ case $T in
     linux64) sh "$HERE/fetch.sh" "$W/dl" $SRC appimage-runtime-x86_64 ;;
     mingw*)
         sh "$HERE/fetch.sh" "$W/dl" $SRC llvm-mingw-20261020-ucrt-ubuntu-22.04-x86_64.tar.xz
+        [ "$T" = mingw64 ] && sh "$HERE/fetch.sh" "$W/dl" angle-x64-2026-11-29.zip
         # llvm-mingw: clang with MinGW-w64 on UCRT, as the toolchain file expects it in PATH.
         rm -rf "$W/llvm-mingw"
         mkdir -p "$W/llvm-mingw"
