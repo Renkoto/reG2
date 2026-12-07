@@ -207,14 +207,31 @@ HWND WINAPI CreateWindowExA(DWORD exStyle, LPCSTR className, LPCSTR title, DWORD
         SetGLWindowAttributes();
     }
     SDL_Window* pSdl = SDL_CreateWindow(title, windowW, windowH, flags);
-    if (!pSdl && !port_Headless() && SetGLWindowFallbackAttributes())
+    while (!pSdl && !port_Headless())
     {
-        SDL_Log("Window %dx%d for OpenGL ES: %s", windowW, windowH, SDL_GetError());
+        const std::string error = SDL_GetError();
+        const char* next = SetGLWindowFallbackAttributes();
+        if (!next)
+        {
+            break;
+        }
+        SDL_Log("Window %dx%d: %s; trying %s", windowW, windowH, error.c_str(), next);
         pSdl = SDL_CreateWindow(title, windowW, windowH, flags);
     }
     if (!pSdl)
     {
         SDL_Log("Window %dx%d: %s", windowW, windowH, SDL_GetError());
+        if (!sMainWindow && !port_Headless())
+        {
+            const std::string shown = port_WithLogPath(
+                (std::string("reG2 could not open its window: ") + SDL_GetError() + ".\nUpdating the graphics driver may help.").c_str());
+            if (!port_NoMessageBox())
+            {
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Window creation failed", shown.c_str(), NULL);
+            }
+            // The game itself would quit without a message.
+            exit(EXIT_FAILURE);
+        }
         return NULL;
     }
     Window* pWin = new Window{pSdl, it->second, (LONG)style, (LONG)exStyle, 0, title ? title : "", x, y, w, h};

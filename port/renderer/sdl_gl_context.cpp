@@ -70,15 +70,15 @@ class SDLGLContext : public IGLContext
 
 namespace
 {
-// OpenGL ES 3.0, else 3.3 core (the reverse on Windows), for drivers and wine that lack one of them.
+// OpenGL ES 3.0, else 3.3 core (the reverse on Windows and macOS), for drivers and wine that lack one of them.
 struct Attempt
 {
     const char* name;
     int profile, major, minor;
 };
 const Attempt kAttempts[2] = {
-#if defined(_WIN32)
-    // The Steam overlay draws with desktop GL and shows nothing in an ES context.
+#if defined(_WIN32) || defined(__APPLE__)
+    // The Steam overlay draws with desktop GL and shows nothing in an ES context; macOS has OpenGL ES only through ANGLE.
     {"OpenGL 3.3 core", SDL_GL_CONTEXT_PROFILE_CORE, 3, 3},
     {"OpenGL ES 3.0", SDL_GL_CONTEXT_PROFILE_ES, 3, 0},
 #else
@@ -110,6 +110,7 @@ const char* GLString(GLenum name)
 
 // The attempt the window is made for: SDL gives a window an EGL surface only if it is made for OpenGL ES.
 int sFirst = 0;
+bool sWindowTried[2];
 // Why the first attempt failed, for the error box.
 std::string sFirstError;
 
@@ -152,8 +153,6 @@ void ProbeDesktopGL()
         {
             SDL_UnloadObject(pEgl);
             sFirst = 1;
-            // SDL's own OpenGL ES over WGL (WGL_EXT_create_context_es2_profile) has no window surface for ANGLE.
-            SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
         }
         else
         {
@@ -163,6 +162,36 @@ void ProbeDesktopGL()
     SDL_DestroyWindow(pWindow);
 }
 #endif
+
+void UseWindowAttempt(int i)
+{
+    sFirst = i;
+    sWindowTried[i] = true;
+#if defined(_WIN32)
+    // SDL's own OpenGL ES over WGL (WGL_EXT_create_context_es2_profile) has no window surface for ANGLE.
+    if (kAttempts[i].profile == SDL_GL_CONTEXT_PROFILE_ES)
+    {
+        SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+    }
+    else
+    {
+        SDL_ResetHint(SDL_HINT_OPENGL_ES_DRIVER);
+    }
+#endif
+    SetAttributes(kAttempts[i]);
+}
+
+// A context the game can draw with: some drivers give one with no surface, whose glGetString answers NULL.
+bool Usable(SDL_Window* pWindow, SDL_GLContext ctx)
+{
+    PFNGLGETSTRINGPROC getString = reinterpret_cast<PFNGLGETSTRINGPROC>(SDL_GL_GetProcAddress("glGetString"));
+    if (SDL_GL_MakeCurrent(pWindow, ctx) && getString && getString(GL_VERSION))
+    {
+        return true;
+    }
+    SDL_SetError("no usable context");
+    return false;
+}
 } // namespace
 
 void SetGLWindowAttributes()
@@ -175,21 +204,20 @@ void SetGLWindowAttributes()
         ProbeDesktopGL();
     }
 #endif
-    SetAttributes(kAttempts[sFirst]);
+    UseWindowAttempt(sFirst);
 }
 
-bool SetGLWindowFallbackAttributes()
+const char* SetGLWindowFallbackAttributes()
 {
-#if defined(_WIN32)
-    if (sFirst == 1)
+    for (int i = 0; i < 2; ++i)
     {
-        sFirst = 0;
-        SDL_ResetHint(SDL_HINT_OPENGL_ES_DRIVER);
-        SetAttributes(kAttempts[0]);
-        return true;
+        if (!sWindowTried[i])
+        {
+            UseWindowAttempt(i);
+            return kAttempts[i].name;
+        }
     }
-#endif
-    return false;
+    return NULL;
 }
 
 IGLContext* CreateGLContext(SDL_Window* pWindow, const char** ppError)
@@ -206,6 +234,11 @@ IGLContext* CreateGLContext(SDL_Window* pWindow, const char** ppError)
         if (i == sFirst || SDL_GL_LoadLibrary(NULL))
         {
             ctx = SDL_GL_CreateContext(pWindow);
+        }
+        if (ctx && !Usable(pWindow, ctx))
+        {
+            SDL_GL_DestroyContext(ctx);
+            ctx = NULL;
         }
         if (!ctx)
         {
