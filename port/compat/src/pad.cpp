@@ -783,6 +783,8 @@ void port_UpdatePad()
     const bool roundMenu = roundPad == 2;
     const bool chatting = inGame && port_ChatTyping(); // W, A, S, D and F type: they are no controls' second keys then
     const int twin = inGame && !quitShown ? port_TwinStick() : 0;
+    // RT both accelerates and, on foot in TWIN STICK, fires: held from a car or while getting in one, it stays the
+    // accelerator until released, so the player doesn't shoot as he gets in or out.
     sAccelHeld = CodeDown(11) && (sAccelHeld || port_Driving() || port_EnteringCar());
     // The vehicle's triggers, unless FORWARD or BACKWARD has a pad input of the player's choice; how far they and the
     // stick press only in single player, as a network game's server gets the input bits alone.

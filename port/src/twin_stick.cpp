@@ -136,14 +136,20 @@ s32 Diff(s32 a, s32 b)
 }
 
 // The player the port's controls move. None while a recording plays (the attract demo): it was made with the original's.
-Ped* ControlledPed()
+Player* ControlledPlayer()
 {
     // Single player only: a network game's server gets the input bits alone, so it would neither see nor predict these
     // controls (also with --players 1)
     Player* pPlayer = gGame_0x40 && !gFrontend && gGame_0x40->mNumPlayers == 1 && !bStartNetworkGame && !PortSaves::Replaying()
         ? gGame_0x40->mLocalPlayer
         : NULL;
-    return pPlayer && !pPlayer->mDisableAllControls && pPlayer->mCameraMode == 0 ? pPlayer->mPlayerPed : NULL;
+    return pPlayer && !pPlayer->mDisableAllControls ? pPlayer : NULL;
+}
+
+Ped* ControlledPed()
+{
+    Player* pPlayer = ControlledPlayer();
+    return pPlayer && pPlayer->mCameraMode == 0 ? pPlayer->mPlayerPed : NULL;
 }
 
 Ped* PlayerPed()
@@ -155,6 +161,14 @@ Ped* OnFootPed()
 {
     Ped* pPed = PlayerPed();
     return pPed && pPed->mGameObject && !pPed->get_car() ? pPed : NULL;
+}
+
+// Walking to a car to get in. The objective's status must be checked too: a script that moves the player out of a
+// car (WARP_CHAR) leaves him the finished "enter car" objective, for the rest of the job (PENAL TIES!).
+bool GoingToEnterCar(const Ped* pPed)
+{
+    return !pPed->get_car() && pPed->IsPedGoingToEnterCar() &&
+        pPed->GetObjectiveStatus() == objective_status::not_finished_0;
 }
 
 void SetAim(const Sprite* pSprite, f32 x, f32 y)
@@ -651,7 +665,7 @@ void PedControls(Player* pPlayer, Ped* pPed)
     }
     sJumpTurn = jumpTurn;
     // Standing, no turn that calls off getting in a car.
-    pPlayer->mTurnSpeed = Ang16(jumping ? jumpTurn : (!moving && pPed->IsPedGoingToEnterCar() ? 0 : turn));
+    pPlayer->mTurnSpeed = Ang16(jumping ? jumpTurn : (!moving && GoingToEnterCar(pPed) ? 0 : turn));
     pPlayer->mMoveDirection = Fix16(moving ? 1 : 0);
     if (moving)
     {
@@ -965,14 +979,16 @@ void FreeSplits()
 
 bool port_Driving()
 {
-    Ped* pPed = PortTwinStick::ControlledPed();
+    // The car under remote control too (REMOTE_CONTROL, TAXI TRAITOR TEST!): its driver is then the camera's ped.
+    Player* pPlayer = PortTwinStick::ControlledPlayer();
+    Ped* pPed = pPlayer ? pPlayer->GetCameraModePed() : NULL;
     return pPed && pPed->get_car();
 }
 
 bool port_EnteringCar()
 {
     Ped* pPed = PortTwinStick::ControlledPed();
-    return pPed && !pPed->get_car() && pPed->IsPedGoingToEnterCar();
+    return pPed && PortTwinStick::GoingToEnterCar(pPed);
 }
 
 bool port_TwinStickAims()

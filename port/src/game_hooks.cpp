@@ -35,8 +35,10 @@ bool port_ChatTyping()
 
 bool port_InVehicle()
 {
+    // The car under remote control too (REMOTE_CONTROL): the player stands on foot while a driver of his drives it.
     const Player* pPlayer = port_GameRunning() ? gGame_0x40->mLocalPlayer : NULL;
-    return pPlayer && pPlayer->mPlayerPed && pPlayer->mPlayerPed->get_car();
+    const Ped* pPed = pPlayer ? pPlayer->GetCameraModePed() : NULL;
+    return pPed && pPed->get_car();
 }
 
 int port_NetRoundPad()
