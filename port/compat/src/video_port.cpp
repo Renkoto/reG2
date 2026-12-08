@@ -217,6 +217,7 @@ void port_ShowMovieFrame(const unsigned char* pRgba, int width, int height)
     sVidSystem->SetTestFrame(sTestFrame);
     sVidSystem->ShowImage(pRgba, width, height);
     LogFirstFrames();
+    port_MouseEndFrame(); // a click on a movie is not kept for the menu after it
 }
 
 namespace
