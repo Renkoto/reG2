@@ -7754,6 +7754,13 @@ MATCH_FUNC(0x5119a0)
 void ScriptThread::launch_mission(SCR_CMD_HEADER* pCmd, const char_type* pMissionName)
 {
 #if defined(GTA2_PORT)
+    // Port: jobs share one script area: one loaded over a running one resets its variables (its cars NULL, a
+    // crash). The original's scripts never launch two at once.
+    if (!PortRetry::CanLaunchJob())
+    {
+        ScriptThread::Next(pCmd);
+        return;
+    }
     // Port: RETRY JOBS, the checkpoint written as a job is launched, before anything marks it started.
     PortRetry::BeforeStart(PortSaves::kBeforeJob, pCmd);
 #endif
@@ -7766,6 +7773,9 @@ void ScriptThread::launch_mission(SCR_CMD_HEADER* pCmd, const char_type* pMissio
 #endif
     strcpy(mStr, pMissionName);
     ScriptThread::Gosub(pCmd, cmd_next);
+#if defined(GTA2_PORT)
+    PortRetry::JobLaunched(this);
+#endif
 }
 
 MATCH_FUNC(0x511a00)

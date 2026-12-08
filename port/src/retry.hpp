@@ -5,6 +5,7 @@
 #include "saves.hpp"
 
 struct SCR_CMD_HEADER;
+class ScriptThread;
 
 namespace PortRetry
 {
@@ -17,6 +18,10 @@ void BeforeStart(PortSaves::Checkpoint kind, const SCR_CMD_HEADER* pCmd = NULL);
 // ScriptThread::launch_mission, once the job's script is loaded at that base pointer: the checkpoint just
 // written gets its title and the gang that gave it, or the command that launched it if no phone did.
 void JobLoaded(const SCR_CMD_HEADER* pCmd, u16 base);
+// ScriptThread::launch_mission: false while a job's script runs, as a second one would be loaded over it.
+bool CanLaunchJob();
+// ScriptThread::launch_mission, once that thread runs the job's script.
+void JobLaunched(ScriptThread* pThread);
 // After each logic step.
 void AfterStep();
 // DO_BASIC_KF, that command's frenzy failed. FRENZY RESPAWN (settings.hpp): it is no longer marked started in the
