@@ -122,8 +122,10 @@ void AddLight(f32 x, f32 y, f32 z, f32 radius, s32 intensity, u32 colour, f32 dx
     {
         intensity = static_cast<s32>(intensity * sSmokeScale);
     }
+    // The radius has 8 bits: a large blast's 8.7 blocks would wrap to under one.
+    const u32 radius32 = radius * 32 > 255.0f ? 255 : static_cast<u32>(radius * 32);
     SLight light;
-    light.field_0 = 0x10000 | static_cast<u32>(radius * 32) << 8 | (intensity > 255 ? 255 : intensity);
+    light.field_0 = 0x10000 | radius32 << 8 | (intensity > 255 ? 255 : intensity);
     light.field_4_x = x;
     light.field_8_y = y;
     light.field_C_z = z;
