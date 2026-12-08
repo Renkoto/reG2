@@ -173,7 +173,12 @@ void StartUpdateCheck()
 #if defined(SDL_PLATFORM_ANDROID)
         // naett's Android client is Java's, reached through the app's VM.
         JavaVM* pVm = NULL;
-        static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv())->GetJavaVM(&pVm);
+        JNIEnv* pEnv = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+        if (!pEnv || pEnv->GetJavaVM(&pVm) != JNI_OK || !pVm)
+        {
+            SDL_SetAtomicInt(&sLatest, 0);
+            return;
+        }
         naettInit(pVm);
 #else
         naettInit(NULL);
