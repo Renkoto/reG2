@@ -1,0 +1,1 @@
+Fixes: the pad's B can be bound in the pause menu, confirming a menu with A no longer fires or taunts once the game resumes, twin stick fires again after PENAL TIES!, the remote-controlled car can be driven with a pad, large explosions light up their surroundings, and no more crash after loading a checkpoint before the tutorial.
