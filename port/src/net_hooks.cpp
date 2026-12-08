@@ -41,6 +41,7 @@ bool (*gPortScriptCommandRuns)(u16 type);
 void (*gPortFrontendSetup)(Frontend* pFrontend);
 bool (*gPortFrontendInput)(Frontend* pFrontend);
 void (*gPortFrontendDraw)(Frontend* pFrontend);
+void (*gPortFrontendScreen)(Frontend* pFrontend);
 int (*gPortLeaveNetworkGame)();
 void (*gPortDrawOverlay)();
 bool (*gPortDrawNetStandings)();

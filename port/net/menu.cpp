@@ -491,19 +491,28 @@ void PointerSelects(Frontend* pFrontend, MenuPage& page, u16 option, f32 left, f
     pFrontend->mReturnPressed = pFrontend->mReturnPressed || clicked;
 }
 
+// The picture beside the main menu (UpdateMenuScreen knows three options) and beside ours: the options' one
+void Screen(Frontend* pFrontend)
+{
+    const u16 option = pFrontend->mMenuPagesArray[MENUPAGE_START_MENU].mCurrentOptionIdx;
+    if (pFrontend->mCurrentPageIdx == kPage || (pFrontend->mCurrentPageIdx == MENUPAGE_START_MENU && option == 2))
+    {
+        pFrontend->mMenuScreen = Options_0;
+    }
+    else if (pFrontend->mCurrentPageIdx == MENUPAGE_START_MENU && option == 3)
+    {
+        pFrontend->mMenuScreen = Quit_2;
+    }
+}
+
 bool Input(Frontend* pFrontend)
 {
     if (pFrontend->mCurrentPageIdx == MENUPAGE_START_MENU)
     {
-        // The picture beside the main menu (UpdateMenuScreen knows three options): ours shows the options' one
-        const u16 option = pFrontend->mMenuPagesArray[MENUPAGE_START_MENU].mCurrentOptionIdx;
-        pFrontend->mMenuScreen = option == 2 ? Options_0 : option == 3 ? Quit_2 : pFrontend->mMenuScreen;
-        if (option == 2 && pFrontend->mReturnPressed)
+        if (pFrontend->mMenuPagesArray[MENUPAGE_START_MENU].mCurrentOptionIdx == 2 && pFrontend->mReturnPressed)
         {
-            // Ours too: the game's page change draws a level's picture for a frame (UpdateMenuScreen)
             pFrontend->ChangeMenuPage(kPage);
             pFrontend->mMenuPagesArray[kPage].mCurrentOptionIdx = gAddress.empty() ? kAddress : kJoin;
-            pFrontend->mMenuScreen = Options_0;
             snd1.mObjectType = 5;
             return true;
         }
@@ -513,7 +522,6 @@ bool Input(Frontend* pFrontend)
     {
         return false;
     }
-    pFrontend->mMenuScreen = Options_0; // the main menu's picture for "Multiplayer" (the game's: a level's)
     bool pressed[256];
     for (int k = 0; k < 256; k++)
     {
@@ -589,7 +597,6 @@ bool Input(Frontend* pFrontend)
     else if (pFrontend->mEscapePressed)
     {
         pFrontend->ChangeMenuPage(MENUPAGE_START_MENU);
-        pFrontend->mMenuScreen = Options_0; // "Multiplayer" still chosen there
         snd1.mObjectType = 6;
     }
     else
@@ -710,4 +717,5 @@ void NetMenu_Install()
     gPortFrontendSetup = Setup;
     gPortFrontendInput = Input;
     gPortFrontendDraw = DrawPage;
+    gPortFrontendScreen = Screen;
 }

@@ -1689,6 +1689,10 @@ void Frontend::Update()
     {
         ReapplySavedGamma();
     }
+#if defined(GTA2_PORT)
+    // Port: the picture of the page and option as they are after the input, the original's lags a frame behind.
+    UpdateMenuScreen();
+#endif
 }
 
 MATCH_FUNC(0x4AFEB0)
@@ -1814,6 +1818,10 @@ void Frontend::UpdateMenuScreen()
         {
             mMenuScreen = PlayArea1_7;
         }
+#if defined(GTA2_PORT)
+        // Port: reG2's pages (picture, settings menu and title) set here, so a page change (ChangeMenuPage) shows them at once.
+        PortOptionsMenu::MenuScreen(this);
+#endif
     }
 }
 

@@ -17,6 +17,9 @@ void Setup(Frontend* pFrontend);
 // Input and state of the menu's page; false when another page is current.
 bool Update(Frontend* pFrontend);
 
+// Frontend::UpdateMenuScreen for reG2's pages: their picture, and the settings menu opened with its page's title.
+void MenuScreen(Frontend* pFrontend);
+
 // After the frontend drew the page.
 void Draw(Frontend* pFrontend);
 

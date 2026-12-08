@@ -453,12 +453,6 @@ bool Update(Frontend* pFrontend)
         // button its Escape (port/net/menu.cpp)
         return gPortFrontendInput && gPortFrontendInput(pFrontend);
     }
-    if (!sShown)
-    {
-        PortMenu::Open();
-        sShown = true;
-    }
-    pFrontend->mMenuScreen = RedBar_16;
     PortMenu::Result result = HandleInput(pFrontend);
     // LOAD GAME's cities: also Page Up and Page Down (the pad's LB and RB), Q and E.
     static bool sPrevPageKeys[4];
@@ -495,8 +489,25 @@ bool Update(Frontend* pFrontend)
     {
         snd1.mObjectType = result;
     }
-    wcsncpy(pFrontend->mMenuPagesArray[kMenuPage].mElementsArray[0].mElementNameStr, PortMenu::Title(), 50);
     return true;
+}
+
+void MenuScreen(Frontend* pFrontend)
+{
+    if (pFrontend->mCurrentPageIdx == kMenuPage)
+    {
+        if (!sShown)
+        {
+            PortMenu::Open();
+            sShown = true;
+        }
+        pFrontend->mMenuScreen = RedBar_16;
+        wcsncpy(pFrontend->mMenuPagesArray[kMenuPage].mElementsArray[0].mElementNameStr, PortMenu::Title(), 50);
+    }
+    else if (gPortFrontendScreen)
+    {
+        gPortFrontendScreen(pFrontend);
+    }
 }
 
 // The warning in lines; where CONTINUE goes under it.

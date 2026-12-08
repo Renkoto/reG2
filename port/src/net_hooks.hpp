@@ -160,6 +160,7 @@ extern bool (*gPortScriptCommandRuns)(u16 type);
 extern void (*gPortFrontendSetup)(Frontend* pFrontend);
 extern bool (*gPortFrontendInput)(Frontend* pFrontend);
 extern void (*gPortFrontendDraw)(Frontend* pFrontend);
+extern void (*gPortFrontendScreen)(Frontend* pFrontend); // the picture beside its pages (Frontend::UpdateMenuScreen)
 // winmain.cpp, a network game over: the frontend page to go back to (a client that left), or -1 (the game's own)
 extern int (*gPortLeaveNetworkGame)();
 extern void (*gPortDrawOverlay)(); // drawn last in Game::Draw; NULL unless the netcode draws over the frame
