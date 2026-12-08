@@ -825,13 +825,15 @@ void port_UpdatePad()
         // No station keys in a network game: it has no radio, and F1 is its READY.
         Press(i, inGame && !quitShown && !roundMenu && down && (i < kNumControls || !roundPad));
     }
+    // The press a control waits for is that control's, not the pause menu's.
+    const bool menuTaps = quitShown && !port_MenuCapturing();
     if (inGame)
     {
         if (start && !sPrevStart)
         {
             Tap(DIK_ESCAPE);
         }
-        if ((quitShown || roundMenu) && a && !sPrevA)
+        if ((menuTaps || roundMenu) && a && !sPrevA)
         {
             Tap(DIK_RETURN);
         }
@@ -842,11 +844,11 @@ void port_UpdatePad()
         }
         // From a press in a network game's round, not one in a menu or a chat line
         sBackScores = (sBackScores || !sPrevBack) && back && roundPad && backFree;
-        if (quitShown && b && !sPrevB)
+        if (menuTaps && b && !sPrevB)
         {
             Tap(DIK_ESCAPE);
         }
-        if (quitShown && padX && !sPrevX)
+        if (menuTaps && padX && !sPrevX)
         {
             Tap(DIK_DELETE); // the MAP's back to the player
         }
@@ -857,7 +859,7 @@ void port_UpdatePad()
         for (int d = 0; d < 6; d++)
         {
             const bool down = CodeDown(dirs[d]);
-            if ((quitShown || (roundMenu && d < 2)) && down && !sPrevDir[d])
+            if ((menuTaps || (roundMenu && d < 2)) && down && !sPrevDir[d])
             {
                 Tap(keys[d]);
             }

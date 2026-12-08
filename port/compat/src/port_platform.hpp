@@ -156,6 +156,7 @@ bool port_DikHeld(DWORD dik);
 // Game state the gamepad needs (port/src/game_hooks.cpp).
 bool port_GameRunning();
 bool port_QuitMessageShown(); // or the pause menu
+bool port_MenuCapturing(); // a menu waits for the input to bind to a control
 bool port_FrontendActive();
 bool port_FrontendTyping(); // a player name or password: the letters type it
 bool port_ChatTyping(); // a network game's chat line: every key types, no second key binding acts
