@@ -20,8 +20,9 @@ namespace PortMinimap
 {
 namespace
 {
-const s32 kTrailSamples = 3;
-const u32 kTrailEveryMs = 90;
+const s32 kTrailSamples = 15;
+const u32 kTrailEveryMs = 80;
+const f32 kTrailLamps = 3.0f; // the streak at most this many lamps long
 // The law's vehicles (BonusTracker's fed cars), by kind.
 enum Law
 {
@@ -115,14 +116,39 @@ void DrawLamp(const View& v, const void* key, f32 wx, f32 wy, f32 x, f32 y, f32 
         pTrail->mY[0] = wy;
         pTrail->mCount = pTrail->mCount < kTrailSamples ? pTrail->mCount + 1 : kTrailSamples;
     }
-    for (s32 k = pTrail->mCount - 1; k >= 1; k--)
+    // A streak of its colour through the places it was, as wide as half the lamp at the lamp, thinning and fading back
+    // over at most a few lamps' length.
+    const f32 longest = kTrailLamps * size * v.mUi;
+    const f32 high = fmaxf(pRgb[0], fmaxf(pRgb[1], pRgb[2]));
+    const f32 lit[3] = {pRgb[0] / high, pRgb[1] / high, pRgb[2] / high}; // as bright as the lamp's lit side
+    f32 px = x, py = y, done = 0.0f;
+    for (s32 k = 1; k < pTrail->mCount && done < longest; k++)
     {
-        f32 gx, gy, out;
-        const f32 dx = pTrail->mX[k] - wx, dy = pTrail->mY[k] - wy;
-        if (dx * dx + dy * dy > 0.09f && ToScreen(v, pTrail->mX[k], pTrail->mY[k], 3.0f * v.mUi, 1.0f, &gx, &gy, &out))
+        f32 qx, qy, out;
+        if (!ToScreen(v, pTrail->mX[k], pTrail->mY[k], 3.0f * v.mUi, 1.0f, &qx, &qy, &out))
         {
-            DrawBead(v, gx, gy, size * (1.0f - 0.12f * k), pRgb, alpha * 0.28f / k);
+            break;
         }
+        f32 dx = qx - px, dy = qy - py, len = sqrtf(dx * dx + dy * dy);
+        if (len < 0.3f)
+        {
+            continue;
+        }
+        if (done + len > longest)
+        {
+            qx = px + dx * (longest - done) / len;
+            qy = py + dy * (longest - done) / len;
+            len = longest - done;
+        }
+        const f32 t0 = 1.0f - done / longest, t1 = 1.0f - (done + len) / longest;
+        const f32 pw = size * 0.5f * v.mUi * t0, qw = size * 0.5f * v.mUi * t1;
+        const f32 nx = -dy / sqrtf(dx * dx + dy * dy), ny = dx / sqrtf(dx * dx + dy * dy);
+        const f32 xyuv[24] = {px + nx * pw / 2, py + ny * pw / 2, 0, 0, px - nx * pw / 2, py - ny * pw / 2, 0, 0, qx - nx * qw / 2, qy - ny * qw / 2, 0, 0,
+                              px + nx * pw / 2, py + ny * pw / 2, 0, 0, qx - nx * qw / 2, qy - ny * qw / 2, 0, 0, qx + nx * qw / 2, qy + ny * qw / 2, 0, 0};
+        const u32 near = Rgba(lit[0], lit[1], lit[2], 0.7f * alpha * t0 * t0), far = Rgba(lit[0], lit[1], lit[2], 0.7f * alpha * t1 * t1);
+        const u32 colours[6] = {near, near, far, near, far, far};
+        port_DrawMinimap(-1, 0, 0, NULL, 0, xyuv, colours, 6);
+        px = qx, py = qy, done += len;
     }
     DrawBead(v, x, y, size, pRgb, alpha);
 }

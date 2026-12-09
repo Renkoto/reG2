@@ -61,8 +61,8 @@ const s32 kHostileRespect = -20;
 
 // Blocks across the map: as many on foot, more in the same ratio as the game's view widens when its camera rises
 // with speed.
-const f32 kMinBlocksAcross = 22.0f;
-const f32 kMaxBlocksAcross = 44.0f;
+const f32 kMinBlocksAcross = 24.0f;
+const f32 kMaxBlocksAcross = 48.0f;
 const f32 kRestHeight = 7.0f;
 
 f32 BlocksAcross(const Sprite* pSprite)

@@ -198,10 +198,10 @@ DISPLAY > MINIMAP, off by default and in both styles: it adds what the original 
   left with an outline on their higher side, shadows cast to the bottom right, darker where walls meet the ground. The
   screen is slightly curved (the icons placed through the same lens), with fine scanlines, a faint flicker and dark
   corners under the glass; every 10 s a pale pulse grows from the player to the edge, as a motion tracker's, and every
-  14 s a band rolls down with the picture shifted, as an old monitor losing its sync. Moving lamps leave a short trail.
-- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south). 22 blocks
+  14 s a band rolls down with the picture shifted, as an old monitor losing its sync. Moving lamps leave a short streak in their colour, at most three lamps long.
+- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south). 24 blocks
   across on foot, more in the same ratio as the game's view widens when its camera rises with speed (the camera's
-  height above the player plus 8, as `Camera::IsSpriteInView`; 7 at rest), up to 44.
+  height above the player plus 8, as `Camera::IsSpriteInView`; 7 at rest), up to 48.
 - **Threats** (`minimap_threats.cpp`), as small lamps in the respect meters' bronze: in red the peds attacking the
   player (killing or punching them, with a pulsing glow) and the members of the gangs that hate them (respect below
   -19, `Gang::IsRespectNegativeForPlayer`, as the game's own rule for opening fire); the law's vehicles with someone at
