@@ -3,6 +3,7 @@
 #include "Char_Pool.hpp"
 #include "Game.hpp"
 #include "GameSession.hpp"
+#include "Gang.hpp"
 #include "Globals.hpp"
 #include "InputRecorder_67F8B0.hpp"
 #include "Ped.hpp"
@@ -827,6 +828,12 @@ void AfterRestore(Player* pPlayer)
     else
     {
         pCar->mCarSprite->SetPaletteSprites();
+    }
+    // A gang's car gets its icon, as when it spawned: the save does not keep it
+    const s8 gang = gGangPool_CA8->FindGangByCarModel(pCar->mCarInfoIdx);
+    if (gang > -1 && pCar != sCarThere)
+    {
+        pCar->AttachGangIcon(gGangPool_CA8->GangByIdx(gang)->mArrowColour);
     }
     PutInCar(pPed, pCar);
 }
