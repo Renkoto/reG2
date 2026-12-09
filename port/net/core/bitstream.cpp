@@ -41,7 +41,10 @@ void net::BitWriter::Bytes(const void* data, size_t size)
     mBits = (mBits + 7) & ~(size_t)7;
     const size_t at = mBits / 8;
     mData.resize(at + size);
-    memcpy(&mData[at], data, size);
+    if (size)
+    {
+        memcpy(&mData[at], data, size);
+    }
     mBits += size * 8;
 }
 
