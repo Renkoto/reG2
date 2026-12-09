@@ -158,8 +158,9 @@ std::vector<s8> StreetLevels()
     return out;
 }
 
-// Roads and pavements stay so at any height (bridges, raised highways); anything else above the street is a roof. Rails
-// are where the traffic arrows (the low four bits) and the type disagree: roads without, fields with (Industrial).
+// Roads stay so at any height (bridges, raised highways); anything else above the street is drawn as a roof is, in its
+// own colour (a station's platforms). Rails are where the traffic arrows (the low four bits) and the type disagree:
+// roads without, fields with (Industrial).
 Ground GroundAt(s32 bx, s32 by, s8 street)
 {
     if (sWater[by][bx])
@@ -174,11 +175,11 @@ Ground GroundAt(s32 bx, s32 by, s8 street)
     {
         return type == ROAD && arrows ? kRoad : kRail;
     }
-    if (type == PAVEMENT)
+    if (z > street)
     {
-        return kPavement;
+        return kRoof;
     }
-    return z > street ? kRoof : kField;
+    return type == PAVEMENT ? kPavement : kField;
 }
 
 // Saturation times sat round its grey, then times gain.
