@@ -1138,6 +1138,11 @@ Id Requirement(Id id)
 
 bool Enabled(Id id)
 {
+    // The old monitor belongs to the scanner: the round radar stays a plain map.
+    if (id == kMinimapScreen && MinimapSkin() != 0)
+    {
+        return false;
+    }
     const Id requirement = Requirement(id);
     return requirement == kCount || (requirement == kLighting ? DayNightCycle() : Screen(requirement) != 0);
 }
@@ -1223,7 +1228,7 @@ s32 MinimapSkin()
 
 bool MinimapScreen()
 {
-    return Screen(kMinimapScreen) == 0;
+    return Screen(kMinimapScreen) == 0 && MinimapSkin() == 0;
 }
 
 bool Retry()

@@ -118,7 +118,7 @@ the gamepad.
 **Minimap.** DISPLAY > MINIMAP (off by default) adds a small map of the streets around you in the bottom left
 corner, with the gangs' icons, the job's targets, the places you have found, the gangs and peds out to get you and the
 police around. It zooms out as the camera rises with speed. MINIMAP STYLE picks its frame: a police scanner drawn in
-the HUD's style, or a round radar as in GTA3. MINIMAP SCREEN shows the map drawn in the level's colours on an old monitor with a radar pulse, or flat.
+the HUD's style, or a round radar as in GTA3. With the scanner, MINIMAP SCREEN shows the map drawn in the level's colours on an old monitor with a radar pulse, or flat.
 
 <p>
   <img src="docs/images/pc_minimap_scanner.png" width="49%" alt="The minimap as a police scanner">

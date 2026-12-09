@@ -191,7 +191,8 @@ DISPLAY > MINIMAP, off by default and in both styles: it adds what the original 
   flipped as its face word says. A lid more than 60% see-through above the ground is skipped (tree tops, wires),
   and so is a lid tile past the style's 992 (1023 marks a diagonal block's three-sided lid). Roofs lighten as they
   rise, with a cast shadow to the bottom right (`render_map.py`'s shading). Custom levels work as they are.
-- **MINIMAP SCREEN** (DISPLAY, with MINIMAP): OLD MONITOR by default, or FLAT for the map as it is. The old monitor
+- **MINIMAP SCREEN** (DISPLAY, with MINIMAP and the SCANNER skin; the RADAR stays a plain map): OLD MONITOR by
+  default, or FLAT for the map as it is. The old monitor
   (`minimap_look.cpp`, built with the map, about 0.1 s on a PC) draws each block flat in the level's own colours: the
   ground by kind (road, pavement, field, water: the level's average lid colour for it, livelier) and each building (roof
   blocks joined at one level) in its roof's average, then lights it as a model: roof edges bevelled and lit from the top

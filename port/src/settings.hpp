@@ -127,7 +127,7 @@ bool Minimap();
 bool MinimapOnly();
 // MINIMAP STYLE: the minimap's skin, an index of PortMinimap's kSkins (0 the police scanner, 1 the round radar).
 s32 MinimapSkin();
-// MINIMAP SCREEN: the minimap's map on an old monitor (minimap_look.cpp), or flat as it is.
+// MINIMAP SCREEN: the SCANNER skin's map on an old monitor (minimap_look.cpp), or flat as it is; the RADAR's always flat.
 bool MinimapScreen();
 
 // CONTROLS: TWIN STICK moves and aims apart on foot (twin_stick.hpp).
