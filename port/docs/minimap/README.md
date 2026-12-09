@@ -191,13 +191,12 @@ DISPLAY > MINIMAP, off by default and in both styles: it adds what the original 
   flipped as its face word says. A lid more than 60% see-through above the ground is skipped (tree tops, wires),
   and so is a lid tile past the style's 992 (1023 marks a diagonal block's three-sided lid). Roofs lighten as they
   rise, with a cast shadow to the bottom right (`render_map.py`'s shading). Custom levels work as they are.
-- **MINIMAP SCREEN** (DISPLAY, with MINIMAP and the SCANNER skin; the RADAR stays a plain map): OLD MONITOR by
-  default, or FLAT for the map as it is. The old monitor
-  (`minimap_look.cpp`, built with the map, about 0.1 s on a PC) draws each block flat in the level's own colours: the
-  ground by kind (road, pavement, field, water: the level's average lid colour for it, livelier) and each building (roof
-  blocks joined at one level) in its roof's average, then lights it as a model: roof edges bevelled and lit from the top
-  left with an outline on their higher side, shadows cast to the bottom right, darker where walls meet the ground. The
-  screen is slightly curved (the icons placed through the same lens), with fine scanlines, a faint flicker and dark
+- **MINIMAP VIEW** (DISPLAY, with MINIMAP): DRAWN by default, or ORIGINAL for the map from the roofs' textures above.
+  The drawn map (`minimap_look.cpp`, built with the map, about 0.1 s on a PC) shows each block flat in the level's own
+  colours: the ground by kind (road, pavement, field, water: the level's average lid colour for it, livelier) and each
+  building (roof blocks joined at one level) in its roof's average, then lights it as a model: roof edges bevelled and lit from the top
+  left with an outline on their higher side, shadows cast to the bottom right, darker where walls meet the ground. In the
+  SCANNER skin it is on an old monitor (the RADAR shows it plain): the screen is slightly curved (the icons placed through the same lens), with fine scanlines, a faint flicker and dark
   corners under the glass; every 10 s a pale pulse grows from the player to the edge, as a motion tracker's, and every
   14 s a band rolls down with the picture shifted, as an old monitor losing its sync. Moving lamps leave a short streak in their colour, at most three lamps long.
 - **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south). 24 blocks

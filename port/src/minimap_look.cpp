@@ -1,6 +1,6 @@
-// The minimap's old monitor (MINIMAP SCREEN): the map drawn flat in the level's colours and lit as a model, slightly
-// curved, with fine scanlines, a faint flicker, dark corners under the glass, now and then a radar pulse from the player
-// and a band rolling down the screen. Also the icons' lamps and glows.
+// MINIMAP VIEW's drawn map: each block flat in the level's colours, lit as a model; with the scanner skin on an old
+// monitor, slightly curved, with fine scanlines, a faint flicker, dark corners under the glass, now and then a radar
+// pulse from the player and a band rolling down the screen. Also the icons' lamps and glows.
 #include "minimap_internal.hpp"
 #if defined(GTA2_PORT_SDL)
 #include "settings.hpp"
@@ -27,6 +27,12 @@ const f32 kRollShift = 1.5f;
 // The flicker: the screen up to this much darker.
 const f32 kFlicker = 0.02f;
 const f32 kScreenLens = 0.15f;
+
+// The old monitor's effects: the drawn map in the scanner skin.
+bool Monitor()
+{
+    return PortSettings::MinimapDrawn() && PortSettings::MinimapSkin() == 0;
+}
 
 f32 sPulseTime;       // seconds into the pulse's period
 f32 sRollTime = 6.0f; // seconds into the rolling band's period, apart from the pulse
@@ -402,7 +408,6 @@ void ReadyArt()
         BuildHalo();
         BuildBead();
         BuildGlass(kGlassSlot, false, 0.95f);
-        BuildGlass(kGlassRoundSlot, true, 0.95f);
     }
 }
 
@@ -484,7 +489,7 @@ void DrawPulse(const View& v)
         return;
     }
     const f32 t = sPulseTime / kPulseSeconds;
-    const f32 reach = HalfSize(v) * (v.mRound ? 1.0f : 1.42f);
+    const f32 reach = HalfSize(v) * 1.42f;
     const f32 r = reach * t, w = fmaxf(2.5f * v.mUi, r * 0.18f);
     const f32 fade = (1.0f - t) * (1.0f - t) * v.mAlpha;
     const s32 kSides = 64;
@@ -520,13 +525,9 @@ void DrawPulse(const View& v)
 void DrawScanlines(const View& v, f32 strength)
 {
     const f32 step = fmaxf(2.0f, floorf(v.mUi * 1.5f + 0.5f));
-    const f32 half = HalfSize(v);
     for (f32 y = floorf(v.mHole[1]); y < v.mHole[3]; y += step)
     {
-        // On a round screen, the line's chord of the disc.
-        const f32 dy = y + step * 0.25f - v.mCentreY;
-        const f32 w = v.mRound ? sqrtf(fmaxf(half * half - dy * dy, 0.0f)) : half;
-        DrawRect(v.mCentreX - w, y, v.mCentreX + w, y + step * 0.5f, Rgba(0, 0.02f, 0, strength * v.mAlpha));
+        DrawRect(v.mHole[0], y, v.mHole[2], y + step * 0.5f, Rgba(0, 0.02f, 0, strength * v.mAlpha));
     }
 }
 } // namespace
@@ -536,7 +537,7 @@ void ReadyScreen()
     static u32 sBuiltFrom; // the map's version the screen was built from, plus one
     const u32 version = sPictures[kMapSlot][0].mVersion + 1;
     ReadyArt();
-    if (PortSettings::MinimapScreen() && sBuiltFrom != version && !sPictures[kMapSlot][0].mPixels.empty())
+    if (PortSettings::MinimapDrawn() && sBuiltFrom != version && !sPictures[kMapSlot][0].mPixels.empty())
     {
         sBuiltFrom = version;
         BuildScreen();
@@ -545,7 +546,7 @@ void ReadyScreen()
 
 f32 ScreenLens()
 {
-    return PortSettings::MinimapScreen() ? kScreenLens : 0.0f;
+    return Monitor() ? kScreenLens : 0.0f;
 }
 
 void Lens(const View& v, f32* pDx, f32* pDy)
@@ -581,13 +582,17 @@ void StepScreen()
 
 void DrawScreenMap(const View& v)
 {
-    if (!PortSettings::MinimapScreen())
+    if (!PortSettings::MinimapDrawn())
     {
         DrawMap(v, false);
         return;
     }
     ReadyScreen();
     DrawLensMap(v, kScreenSlot);
+    if (!Monitor())
+    {
+        return;
+    }
     // The rolling band: the map again inside it, shifted.
     if (sRollTime < kRollSeconds)
     {
@@ -607,7 +612,7 @@ void DrawScreenMap(const View& v)
 
 void DrawScreenOver(const View& v)
 {
-    if (!PortSettings::MinimapScreen())
+    if (!Monitor())
     {
         return;
     }
@@ -630,7 +635,7 @@ void DrawScreenOver(const View& v)
                           v.mHole[0], v.mHole[1], 0, 0, v.mHole[2], v.mHole[3], 1, 1, v.mHole[0], v.mHole[3], 0, 1};
     const u32 c = Rgba(1, 1, 1, v.mAlpha);
     const u32 colours[6] = {c, c, c, c, c, c};
-    DrawPicture(v.mRound ? kGlassRoundSlot : kGlassSlot, v.mScale, xyuv, colours, 6);
+    DrawPicture(kGlassSlot, v.mScale, xyuv, colours, 6);
 }
 
 void DrawBead(const View& v, f32 x, f32 y, f32 size, const f32* pRgb, f32 alpha)
