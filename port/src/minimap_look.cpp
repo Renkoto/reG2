@@ -163,6 +163,49 @@ std::vector<f32> FlatColours()
         }
         sum[ground[b]][3] += 1;
     }
+    // The level's types don't always match its paint (Residential's car parks and rail tracks are fields): each ground
+    // block takes the kind whose colour is nearest its own, the kinds' colours settling over a few rounds.
+    const f32 kRetype = 0.55f;
+    for (s32 round = 0; round < 4; round++)
+    {
+        f32 mean[kNumGrounds][3] = {};
+        for (s32 k = kRoad; k <= kField; k++)
+        {
+            for (s32 j = 0; j < 3 && sum[k][3]; j++)
+            {
+                mean[k][j] = sum[k][j] / sum[k][3];
+            }
+        }
+        for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
+        {
+            if (ground[b] == kSea || ground[b] == kRoof)
+            {
+                continue;
+            }
+            const auto distance = [&](s32 k) {
+                const f32 dr = block[b * 3] - mean[k][0], dg = block[b * 3 + 1] - mean[k][1], db = block[b * 3 + 2] - mean[k][2];
+                return dr * dr + dg * dg + db * db;
+            };
+            // Only a clear mismatch moves a block: a shade between two kinds keeps its type.
+            s32 best = ground[b];
+            f32 nearest = kRetype * distance(best);
+            for (s32 k = kRoad; k <= kField; k++)
+            {
+                if (sum[k][3] && distance(k) < nearest)
+                {
+                    nearest = distance(k);
+                    best = k;
+                }
+            }
+            for (s32 j = 0; j < 4; j++)
+            {
+                const f32 v = j < 3 ? block[b * 3 + j] : 1.0f;
+                sum[ground[b]][j] -= v;
+                sum[best][j] += v;
+            }
+            ground[b] = static_cast<s8>(best);
+        }
+    }
     static const f32 kGain[kNumGrounds] = {0.85f, 0.8f, 1.2f, 1.0f, 1.0f};
     f32 kinds[kNumGrounds][3];
     for (s32 k = 0; k < kNumGrounds; k++)
