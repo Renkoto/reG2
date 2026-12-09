@@ -6,6 +6,7 @@ Native builds of the decompiled game with clang, 64-bit and 32-bit. Plan: `docs/
 |---|---|---|
 | Linux (x86_64) | SDL3, OpenGL ES 3.0 (or OpenGL 3.3 core), built-in renderer, sound and input ([docs/64bit.md](docs/64bit.md)) | `toolchain-linux64-clang.cmake` |
 | Linux (i686) | the same, with the host's 32-bit libraries | `toolchain-linux32-clang.cmake` |
+| FreeBSD, OpenBSD, NetBSD (x86_64) | the same as Linux, built natively on the BSD ([BSD](#bsd)) | `toolchain-bsd-clang.cmake` |
 | Windows (MinGW, x86_64) | the same as Linux | `toolchain-mingw64-clang.cmake` |
 | Windows (MinGW, i686) | the same as Linux; `-DGTA2_PORT_DIRECTX=ON` for DMA's DirectX, Miles and Bink DLLs | `toolchain-mingw32-clang.cmake` |
 | macOS (universal: arm64 and x86_64) | the same as Linux, OpenGL 3.3 core; makes `reG2.app` | none (Xcode's clang) |
@@ -120,6 +121,26 @@ the game's mixer. The start turns `do_play_movie` on once, as soon as the game h
 afterwards, it stays. A movie that cannot be decoded is skipped.
 Renderer options are in `gta2gl.ini` (`renderer/gta2gl.ini.example`);
 with the debug setting `do_debug_keys`, Scroll Lock toggles them.
+
+## BSD
+
+FreeBSD, OpenBSD and NetBSD build natively, 64-bit only, with the system's clang (19 or later, for `#embed`) and lld.
+The work is for FreeBSD; OpenBSD and NetBSD take the same paths and are untested. The packages install under
+`/usr/local` (`/usr/pkg` on NetBSD), or `LOCALBASE`; `-DGTA2_LOCALBASE=<prefix>` changes it.
+
+```bash
+# FreeBSD: clang, lld and libarchive are in the base system
+sudo pkg install cmake ninja sdl3 unshield openal-soft curl
+cmake -S port -B build_bsd -G Ninja -DCMAKE_TOOLCHAIN_FILE=$PWD/port/toolchain-bsd-clang.cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo
+ninja -C build_bsd
+```
+
+- Sound goes through SDL3, which picks the system's driver (sndio, OSS, PipeWire or PulseAudio). OpenAL Soft, for
+  [3D sound](#3d-sound-openal-soft), renders into the game's mix through its loopback device and plays on no backend
+  of its own, so the system's `openal-soft` package works whatever backends it was built with.
+- The game finds the system's `libopenal.so.1` and `libcurl.so.4` with `dlopen`; the update check is off with
+  `-DGTA2_UPDATE_CHECK=OFF`.
+- OpenBSD has no `backtrace()`: its crash report has the faulting address only.
 
 ## Game data and first start
 
