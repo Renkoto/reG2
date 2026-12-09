@@ -59,14 +59,17 @@ const f32 kGangIconSize = 8.0f;
 // A gang that hates the player: its respect at most this.
 const s32 kHostileRespect = -20;
 
-// Blocks across the map: closer on foot, further out as the camera rises with speed (its height 0 to 14).
+// Blocks across the map: as many on foot, more in the same ratio as the game's view widens when its camera rises
+// with speed.
 const f32 kMinBlocksAcross = 22.0f;
-const f32 kMaxBlocksAcross = 36.0f;
-const f32 kBlocksPerCameraHeight = 1.0f;
+const f32 kMaxBlocksAcross = 44.0f;
+const f32 kRestHeight = 7.0f;
 
-f32 BlocksAcross()
+f32 BlocksAcross(const Sprite* pSprite)
 {
-    return fminf(fmaxf(kMinBlocksAcross + kBlocksPerCameraHeight * ToF(gViewCamera->mCurPos.mZ), kMinBlocksAcross), kMaxBlocksAcross);
+    // The game's view is as wide as the camera's height above the player plus 8 (Camera::IsSpriteInView), 7 at rest.
+    const f32 height = ToF(gViewCamera->mCurPos.mZ) - ToF(pSprite->mZpos) + 8.0f;
+    return fminf(fmaxf(kMinBlocksAcross * height / kRestHeight, kMinBlocksAcross), kMaxBlocksAcross);
 }
 
 
@@ -266,8 +269,10 @@ bool ToScreen(const View& v, f32 wx, f32 wy, f32 inset, f32 maxOut, f32* pX, f32
         return false;
     }
     const f32 k = out > 1.0f ? 1.0f / out : 1.0f;
-    *pX = v.mCentreX + dx * k;
-    *pY = v.mCentreY + dy * k;
+    f32 lx = dx * k, ly = dy * k;
+    Lens(v, &lx, &ly);
+    *pX = v.mCentreX + lx;
+    *pY = v.mCentreY + ly;
     return true;
 }
 
@@ -555,7 +560,7 @@ void Draw()
     v.mCentreY = (v.mHole[1] + v.mHole[3]) / 2;
     v.mPlayerX = ToF(pSprite->mXy.x);
     v.mPlayerY = ToF(pSprite->mXy.y);
-    v.mPixelsPerBlock = (v.mHole[2] - v.mHole[0]) / BlocksAcross();
+    v.mPixelsPerBlock = (v.mHole[2] - v.mHole[0]) / BlocksAcross(pSprite);
     // A brief's face (from x 8 of the layout, which is centred) and text reach this corner on narrower screens: faded
     // while one shows there.
     f32 briefLeft;
@@ -565,10 +570,13 @@ void Draw()
     }
     v.mAlpha = !top && gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
 
+    v.mLens = ScreenLens();
     port_ClipMinimap(v.mHole);
-    DrawMap(v, false);
+    DrawScreenMap(v);
+    DrawThreats(v);
     DrawMarkers(v, ToF(pSprite->mZpos), false);
     DrawPlayer(v, pSprite, v.mCentreX, v.mCentreY);
+    DrawScreenOver(v);
     port_ClipMinimap(NULL);
     const f32 frameX = frameLeft + skin.mW / 2 * v.mUi, frameY = frameTop + skin.mH / 2 * v.mUi;
     if (skin.mGlass != kNumSlots)
@@ -595,9 +603,10 @@ void Update()
     const Sprite* pSprite = gViewCamera && !IsNetworkGame() ? ReadySprite() : NULL;
     if (pSprite)
     {
-        PortExplored::Mark(ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), BlocksAcross());
+        PortExplored::Mark(ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), BlocksAcross(pSprite));
     }
     Step();
+    StepScreen();
     Hud_Arrow& arrow = *WaypointArrow();
     Player* pPlayer = gGame_0x40 ? gGame_0x40->mLocalPlayer : NULL;
     if (!sWaypoint || !pPlayer || IsNetworkGame())

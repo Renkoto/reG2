@@ -52,6 +52,7 @@ enum Id
     kMinimap,
     kMinimapOnly,
     kMinimapSkin,
+    kMinimapScreen,
     kCarCamera,
     kCarZoom,
     kTouchControls,
@@ -126,6 +127,8 @@ bool Minimap();
 bool MinimapOnly();
 // MINIMAP STYLE: the minimap's skin, an index of PortMinimap's kSkins (0 the police scanner, 1 the round radar).
 s32 MinimapSkin();
+// MINIMAP SCREEN: the minimap's map on an old monitor (minimap_look.cpp), or flat as it is.
+bool MinimapScreen();
 
 // CONTROLS: TWIN STICK moves and aims apart on foot (twin_stick.hpp).
 bool TwinStick();

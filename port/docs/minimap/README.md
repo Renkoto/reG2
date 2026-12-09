@@ -191,8 +191,21 @@ DISPLAY > MINIMAP, off by default and in both styles: it adds what the original 
   flipped as its face word says. A lid more than 60% see-through above the ground is skipped (tree tops, wires),
   and so is a lid tile past the style's 992 (1023 marks a diagonal block's three-sided lid). Roofs lighten as they
   rise, with a cast shadow to the bottom right (`render_map.py`'s shading). Custom levels work as they are.
-- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south); 22
-  blocks across on foot to 36 as the camera rises with speed.
+- **MINIMAP SCREEN** (DISPLAY, with MINIMAP): OLD MONITOR by default, or FLAT for the map as it is. The old monitor
+  (`minimap_look.cpp`) shows the map as a lit model, built with the map: roof edges bevelled and lit from the top
+  left, shadows cast to the bottom right, darker where walls meet the ground, its colours a little faded toward a cool
+  green. It is slightly curved (the middle magnified, the icons placed through the same lens), with fine scanlines,
+  dark corners under the glass and a faint radar sweep that lights the icons as it passes. About 85 ms to build on a PC,
+  once per level.
+- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south). 22 blocks
+  across on foot, more in the same ratio as the game's view widens when its camera rises with speed (the camera's
+  height above the player plus 8, as `Camera::IsSpriteInView`; 7 at rest), up to 44.
+- **Threats** (`minimap_threats.cpp`), as small lamps in the respect meters' bronze: in red the peds attacking the
+  player (killing or punching them, with a pulsing glow) and the members of the gangs that hate them (respect below
+  -19, `Gang::IsRespectNegativeForPlayer`, as the game's own rule for opening fire); the law's vehicles with someone at
+  the wheel (BonusTracker's fed cars: police blue, SWAT navy, FBI grey, the army's olive), their lights flashing red
+  and blue while the player is wanted, then held at the edge up to twice the map's size away; the law on foot (police,
+  SWAT, FBI, army, guards, roadblocks) in blue only while the player is wanted.
 - **Pins:** the design study's badges (`port/resources/minimap`, from `tools/fullmap.py`'s `badge`): the church
   (the `THREAD_DECLARE5` trigger whose thread starts with `DO_SAVE_GAME`), the garages (`car_shop_130` objects
   the level's script declares or the object pool holds; a garage's row of bays, one pin), the train stations
