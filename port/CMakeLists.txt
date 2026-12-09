@@ -100,6 +100,10 @@ add_compile_options(
     ${arch_flags} -fms-extensions -fasm-blocks -fshort-wchar -fsigned-char
     -fno-strict-aliasing -fwrapv -ftrivial-auto-var-init=zero -fno-delete-null-pointer-checks -fno-autolink ${warning_flags}
     -Wno-address-of-temporary -Wno-c++11-narrowing)
+# The game's C++ wants the 2-byte wchar_t. The C third-party libraries don't
+# use it, and on the BSDs the libc's <stdlib.h> and clang's <stddef.h> then
+# disagree over its type, so compile C with the platform's own width.
+add_compile_options($<$<COMPILE_LANGUAGE:C>:-fno-short-wchar>)
 add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NON_CONFORMING_SWPRINTFS GTA2_PORT)
 if(ANDROID)
     # The NDK's _FORTIFY_SOURCE=2 ends the game where it copies past a field into the next one, as the original did.
