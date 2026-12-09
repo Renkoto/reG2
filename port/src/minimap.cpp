@@ -73,6 +73,45 @@ f32 BlocksAcross(const Sprite* pSprite)
 }
 
 
+// A frame's see-through slits (frame J's vents) filled with its dark brown, once: the game no longer shows through.
+// Only between a row's outermost opaque texels, outside the map's hole (inset texels at 1x).
+void SealFrame(Slot slot, f32 inset)
+{
+    static bool sSealed[kNumSlots];
+    if (sSealed[slot])
+    {
+        return;
+    }
+    sSealed[slot] = true;
+    for (s32 s = 0; s < 2; s++)
+    {
+        Picture& p = sPictures[slot][s];
+        const s32 hole = static_cast<s32>(inset * (s + 1) + 0.5f);
+        for (s32 y = 0; y < p.mHeight; y++)
+        {
+            u32* row = &p.mPixels[static_cast<size_t>(y) * p.mWidth];
+            s32 first = 0, last = p.mWidth - 1;
+            while (first < p.mWidth && (row[first] >> 24) < 128)
+            {
+                first++;
+            }
+            while (last > first && (row[last] >> 24) < 128)
+            {
+                last--;
+            }
+            for (s32 x = first; x <= last; x++)
+            {
+                const bool inHole = x >= hole && x < p.mWidth - hole && y >= hole && y < p.mHeight - hole;
+                if (!inHole && (row[x] >> 24) < 128)
+                {
+                    row[x] = Rgba(0.1f, 0.07f, 0.05f, 1.0f);
+                }
+            }
+        }
+        p.mVersion++;
+    }
+}
+
 // Pins up to this many times the map's half size away show at its edge.
 const f32 kPinLeadOut = 2.0f;
 
@@ -583,6 +622,7 @@ void Draw()
     {
         DrawIcon(v, skin.mGlass, frameX, frameY, Rgba(1, 1, 1, v.mAlpha));
     }
+    SealFrame(skin.mFrame, skin.mInset);
     DrawIcon(v, skin.mFrame, frameX, frameY, Rgba(1, 1, 1, v.mAlpha));
     DrawLamps(v, skin, frameLeft, frameTop);
     DrawTurfs(v);
