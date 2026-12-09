@@ -36,6 +36,7 @@ int port_FullscreenModeCount();
 int port_FullscreenModeIndex();
 void port_FullscreenModeSize(int index, int* pW, int* pH, int* pCentiHz);
 void port_SetFullscreenModeIndex(int index);
+void port_UpdateGameResolution();
 #endif
 #if defined(GTA2_PORT_SDL)
 #include <SDL3/SDL.h>
@@ -64,15 +65,15 @@ const Id kGraphicsSettings[] = {kPreset,
 // On the web the page owns full screen, there are no display modes, the frames follow the browser's and
 // there is no OpenAL for 3D sound.
 #if defined(__EMSCRIPTEN__)
-const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea,
+const Id kDisplaySettings[] = {kScreenGroup, kAspectRatio, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea,
                                kMinimap, kMinimapSkin, kMinimapOnly};
 #elif defined(__ANDROID__)
 // Android: always full screen at the display's mode, and no OpenAL for 3D sound.
-const Id kDisplaySettings[] = {kScreenGroup, kVsync, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera,
+const Id kDisplaySettings[] = {kScreenGroup, kAspectRatio, kVsync, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera,
                                kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin, kMinimapOnly,
                                kTouchGroup, kTouchControls, kTouchSize, kTouchOpacity};
 #else
-const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kDisplayMode, kVsync, kFrameLimit, kShowFps,
+const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kDisplayMode, kAspectRatio, kVsync, kFrameLimit, kShowFps,
                                kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin,
                                kMinimapOnly};
 #endif
@@ -95,7 +96,7 @@ namespace
 const wchar_t* const kNames[kCount] = {L"SOUND EFFECTS", L"MUSIC", L"3D SOUND", L"TEXT SPEED", L"LANGUAGE",
                                        L"FULL SCREEN", L"BRIGHTNESS", L"LIGHTING", L"EXPLODING SCORES", L"FRAME LIMIT",
                                        L"TRUE COLOUR", L"BLOOM", L"PIXEL LIGHTING", L"CAR HEADLIGHTS",
-                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY"};
+                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY", L"ASPECT RATIO"};
 const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD", L"TOUCH SCREEN"};
 
 struct Language
@@ -119,6 +120,9 @@ const s32 kNumMinimapSkins = sizeof(kMinimapSkins) / sizeof(kMinimapSkins[0]);
 // In the order of PortCarCameraMode.
 const wchar_t* const kCarCameras[] = {L"ORIGINAL", L"CENTRED", L"LOCKED"};
 const s32 kNumCarCameras = sizeof(kCarCameras) / sizeof(kCarCameras[0]);
+// In the order of port_aspect_ratio's values (video_port.cpp's FitAspect).
+const wchar_t* const kAspectRatios[] = {L"AUTO", L"4:3", L"16:10", L"16:9", L"21:9"};
+const s32 kNumAspectRatios = sizeof(kAspectRatios) / sizeof(kAspectRatios[0]);
 const s32 kMsaaValues[] = {0, 2, 4, 8};
 const s32 kNumMsaaValues = sizeof(kMsaaValues) / sizeof(kMsaaValues[0]);
 
@@ -351,6 +355,7 @@ const Translation kTranslations[] = {
       L"OPACITÀ DEI COMANDI TATTILI, IN PERCENTUALE", L"OPACIDAD DE LOS CONTROLES TÁCTILES, EN PORCENTAJE"}},
     {L"DISPLAY MODE", NULL, {L"MODE VIDEO", L"BILDSCHIRMMODUS", L"MODALITÀ VIDEO", L"MODO DE VÍDEO"}},
     {L"DESKTOP", NULL, {L"BUREAU", L"DESKTOP", L"DESKTOP", L"ESCRITORIO"}},
+    {L"ASPECT RATIO", NULL, {L"FORMAT D'IMAGE", L"SEITENVERHÄLTNIS", L"PROPORZIONI", L"RELACIÓN DE ASPECTO"}},
     {L"BLOOM", NULL, {L"FLOU LUMINEUX", L"BLOOM", L"BLOOM", L"RESPLANDOR"}},
     {L"TRUE COLOUR", NULL, {L"VRAIES COULEURS", L"ECHTFARBEN", L"COLORI REALI", L"COLOR REAL"}},
     {L"PIXEL LIGHTING", NULL, {L"ECLAIRAGE PIXEL", L"PIXEL-LICHT", L"LUCE PER PIXEL", L"LUZ POR PÍXEL"}},
@@ -665,6 +670,8 @@ const char* ScreenName(Id id)
             return "port_car_camera";
         case kCarZoom:
             return "port_car_zoom";
+        case kAspectRatio:
+            return "port_aspect_ratio";
         default:
             return "car_headlights";
     }
@@ -798,6 +805,11 @@ s32 CarZoom()
 s32 CarCamera()
 {
     return Clamp(Screen(kCarCamera), 0, kNumCarCameras - 1);
+}
+
+s32 AspectRatio()
+{
+    return Clamp(Screen(kAspectRatio), 0, kNumAspectRatios - 1);
 }
 
 // HUD SCALE in percent, by steps of 10; SAFE AREA in percent. Cached: each HUD element reads them.
@@ -1532,6 +1544,9 @@ void Value(Id id, wchar_t* pOut)
         case kCarCamera:
             wcscpy(pOut, Translate(kCarCameras[CarCamera()]));
             break;
+        case kAspectRatio:
+            wcscpy(pOut, Translate(kAspectRatios[AspectRatio()]));
+            break;
         case kHudScale:
             swprintf(pOut, L"%d", HudScalePercent());
             break;
@@ -1788,6 +1803,12 @@ void Change(Id id, s32 delta)
             ApplyRenderOptions();
             break;
         }
+        case kAspectRatio:
+            gRegistry.Set_Screen_Setting(ScreenName(id), Wrap(AspectRatio() + delta, kNumAspectRatios));
+            port_UpdateGameResolution();
+            SetVideoModeFromSettings();
+            OnVideoModeChanged();
+            break;
         case kDisplayMode:
             port_SetFullscreenModeIndex(Wrap(port_FullscreenModeIndex() + delta, port_FullscreenModeCount()));
             if (gRegistry.Get_Screen_Setting("start_mode", 1))

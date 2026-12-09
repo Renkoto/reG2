@@ -57,6 +57,7 @@ enum Id
     kTouchControls,
     kTouchSize,
     kTouchOpacity,
+    kAspectRatio,
     kCount,
     // Group titles in the pages' lists: the settings after one, up to the next, are under it.
     kSavesGroup,

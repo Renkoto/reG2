@@ -4,6 +4,7 @@
 #include "../../net/eval/sim_bench.hpp"
 #include "../../renderer/gl_context.hpp"
 #include "../../renderer/vid_system.hpp"
+#include <algorithm>
 #include <stdlib.h>
 #include <vector>
 
@@ -24,6 +25,8 @@ bool sHasGameOptions;
 // Test frames: flips, except the game's own frames, for which logic steps count instead.
 unsigned sTestFrame;
 bool sGameFlip;
+
+void FitAspect(int* pW, int* pH);
 
 // The start-up steps the log shows: the first frame, of the frontend, of a game.
 void LogFirstFrames()
@@ -198,6 +201,7 @@ int port_SetFrameWidth(bool wide)
     SDL_Window* pWindow = port_MainSDLWindow();
     if (wide && pWindow && SDL_GetWindowSizeInPixels(pWindow, &windowW, &windowH) && windowH > 0)
     {
+        FitAspect(&windowW, &windowH);
         w = windowW * 480 / windowH > 640 ? (windowW * 480 / windowH) & ~1 : 640;
     }
     if (sVidSystem && sVidSystem->Renderer().LogicalWidth() != w)
@@ -290,10 +294,22 @@ std::vector<FullscreenMode> FullscreenModes()
     return modes;
 }
 
+// ASPECT RATIO (port/src/settings.cpp): the largest part of the screen in that shape, black bars around it.
+void FitAspect(int* pW, int* pH)
+{
+    static const int kRatios[][2] = {{4, 3}, {16, 10}, {16, 9}, {21, 9}};
+    const DWORD index = ScreenGet("port_aspect_ratio", 0);
+    if (index == 0) return;
+    const int* pRatio = kRatios[(index > 4 ? 4 : index) - 1];
+    *pW = std::min(*pW, *pH * pRatio[0] / pRatio[1]);
+    *pH = std::min(*pH, *pW * pRatio[1] / pRatio[0]);
+}
+
 // The game draws at the screen's resolution: its view keeps the original's 4:3 height and widens
 // with the screen (Camera::UpdateBoundaries), its HUD follows (Camera::SetScreenSize).
 void GameSize(int screenW, int screenH, int* pW, int* pH)
 {
+    FitAspect(&screenW, &screenH);
     *pW = screenW < 640 ? 640 : screenW & ~1;
     *pH = screenH < 480 ? 480 : screenH;
 }

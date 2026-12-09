@@ -260,6 +260,7 @@ machine) is not read. The DISPLAY settings page chooses how often frames are dra
   does not give its refresh rate, a timer paces them.
 - DISPLAY MODE (`port_fullscreen_width`, `_height`, `_centihz`): full screen at the desktop's
   mode (borderless) or one of the screen's own modes (resolution and refresh rate).
+- ASPECT RATIO (`port_aspect_ratio`): AUTO follows the screen, the others keep that shape with black bars.
 
 After a stall the game catches up at most 4 steps before the next frame, then drops the rest.
 
