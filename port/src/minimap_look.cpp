@@ -309,7 +309,7 @@ void BuildGlass(Slot slot, bool round, f32 rim)
                 const f32 band = 0.13f * (1.0f - Smooth(0.55f, 1.0f, sqrtf(eu * eu + ev * ev)));
                 const f32 su = u + 0.55f, sv = v + 0.6f;
                 const f32 spot = 0.22f * (1.0f - Smooth(0.0f, 0.1f, sqrtf(su * su + sv * sv)));
-                const f32 glint = 0.3f * (1.0f - Smooth(0.0f, 0.05f, fabsf(edge - 0.035f))) * Smooth(0.2f, 0.9f, (u + v) * 0.5f + 0.5f);
+                const f32 glint = 0.15f * (1.0f - Smooth(0.0f, 0.05f, fabsf(edge - 0.035f))) * Smooth(0.2f, 0.9f, (u + v) * 0.5f + 0.5f);
                 const f32 white = Clamp01(band + spot + glint);
                 // The rim: darker toward the bottom right, where the frame's shadow falls.
                 const f32 depth = rim * (1.0f - Smooth(0.0f, 0.2f + 0.1f * (u + v), edge)) * (0.75f + 0.25f * (u + v));
@@ -407,7 +407,7 @@ void ReadyArt()
     {
         BuildHalo();
         BuildBead();
-        BuildGlass(kGlassSlot, false, 0.95f);
+        BuildGlass(kGlassSlot, false, 0.7f);
     }
 }
 

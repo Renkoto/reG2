@@ -50,7 +50,8 @@ struct Skin
 // In the order of the setting's names (settings.cpp kMinimapSkins).
 const Skin kSkins[] = {
     // J, the police scanner (tools/designs.py police_scanner2 at 100x100).
-    {kScannerFrameSlot, kScannerGlassSlot, 100.0f, 100.0f, 13.0f, false, kScannerLampGangSlot, kScannerLampHostileSlot,
+    // Its own glass gives way to the old monitor's (minimap_look.cpp).
+    {kScannerFrameSlot, kNumSlots, 100.0f, 100.0f, 13.0f, false, kScannerLampGangSlot, kScannerLampHostileSlot,
      {40.0f, 2.0f}, {89.0f, 4.0f}},
     // K, a plain black round radar after GTA3's (tools/designs.py radar_ring at 88x88).
     {kRadarFrameSlot, kNumSlots, 88.0f, 88.0f, 3.0f, true, kNumSlots, kNumSlots, {0, 0}, {0, 0}},
