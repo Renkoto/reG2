@@ -112,31 +112,73 @@ f32 Channel(u32 c, s32 k)
     return ((c >> (8 * k)) & 0xFF) / 255.0f;
 }
 
-// A block's ground as the map shows it: the sea, a road, a pavement, a field or a roof (above the ground's two levels).
+// A block's ground as the map shows it: the sea, a road, a pavement, a field, a rail or a roof.
 enum Ground
 {
     kSea,
     kRoad,
     kPavement,
     kField,
+    kRail,
     kRoof,
     kNumGrounds,
 };
 
-Ground GroundAt(s32 bx, s32 by)
+// Each block's lowest land within kGroundRadius blocks: the street level a building stands above.
+const s32 kGroundRadius = 10;
+
+std::vector<s8> StreetLevels()
+{
+    std::vector<s8> across(kMapBlocks * kMapBlocks), out(kMapBlocks * kMapBlocks);
+    const auto low = [](s32 x, s32 y) { return sWater[y][x] ? static_cast<s8>(127) : sHeights[y][x]; };
+    for (s32 y = 0; y < kMapBlocks; y++)
+    {
+        for (s32 x = 0; x < kMapBlocks; x++)
+        {
+            s8 m = 127;
+            for (s32 k = (x < kGroundRadius ? 0 : x - kGroundRadius); k <= x + kGroundRadius && k < kMapBlocks; k++)
+            {
+                m = low(k, y) < m ? low(k, y) : m;
+            }
+            across[y * kMapBlocks + x] = m;
+        }
+    }
+    for (s32 y = 0; y < kMapBlocks; y++)
+    {
+        for (s32 x = 0; x < kMapBlocks; x++)
+        {
+            s8 m = 127;
+            for (s32 k = (y < kGroundRadius ? 0 : y - kGroundRadius); k <= y + kGroundRadius && k < kMapBlocks; k++)
+            {
+                m = across[k * kMapBlocks + x] < m ? across[k * kMapBlocks + x] : m;
+            }
+            out[y * kMapBlocks + x] = m;
+        }
+    }
+    return out;
+}
+
+// Roads and pavements stay so at any height (bridges, raised highways); anything else above the street is a roof. Rails
+// are where the traffic arrows (the low four bits) and the type disagree: roads without, fields with (Industrial).
+Ground GroundAt(s32 bx, s32 by, s8 street)
 {
     if (sWater[by][bx])
     {
         return kSea;
     }
     const s32 z = sHeights[by][bx];
-    if (z > 2)
-    {
-        return kRoof;
-    }
     const gmp_block_info* pBlock = gMap_0x370->GetBlockOrNull(static_cast<u8>(bx), static_cast<u8>(by), static_cast<u8>(z < 0 ? 0 : z));
     const s32 type = pBlock ? pBlock->mSlopeType & 3 : PAVEMENT;
-    return type == ROAD ? kRoad : (type == FIELD ? kField : kPavement);
+    const bool arrows = pBlock && (pBlock->mArrows & 0x0F);
+    if (type == ROAD || (type == FIELD && arrows))
+    {
+        return type == ROAD && arrows ? kRoad : kRail;
+    }
+    if (type == PAVEMENT)
+    {
+        return kPavement;
+    }
+    return z > street ? kRoof : kField;
 }
 
 // Saturation times sat round its grey, then times gain.
@@ -156,7 +198,7 @@ std::vector<f32> FlatColours()
     const Picture& map = sPictures[kMapSlot][0];
     std::vector<f32> block(kMapBlocks * kMapBlocks * 3), flat(block.size());
     std::vector<s8> ground(kMapBlocks * kMapBlocks);
-    f32 sum[kNumGrounds][4] = {};
+    const std::vector<s8> street = StreetLevels();
     for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
     {
         const s32 bx = b % kMapBlocks, by = b / kMapBlocks;
@@ -168,57 +210,105 @@ std::vector<f32> FlatColours()
                 block[b * 3 + j] += Channel(c, j) / (kTexelsPerBlock * kTexelsPerBlock);
             }
         }
-        ground[b] = static_cast<s8>(GroundAt(bx, by));
-        for (s32 j = 0; j < 3; j++)
-        {
-            sum[ground[b]][j] += block[b * 3 + j];
-        }
-        sum[ground[b]][3] += 1;
+        ground[b] = static_cast<s8>(GroundAt(bx, by, street[b]));
     }
-    // Levels also mark car parks and rail tracks as fields (Residential): a field block takes the kind whose colour is
-    // nearest its own, the kinds' colours settling over a few rounds. Roads keep theirs, markings and all.
-    const f32 kRetype = 0.55f;
-    for (s32 round = 0; round < 4; round++)
-    {
-        f32 mean[kNumGrounds][3] = {};
-        for (s32 k = kRoad; k <= kField; k++)
-        {
-            for (s32 j = 0; j < 3 && sum[k][3]; j++)
-            {
-                mean[k][j] = sum[k][j] / sum[k][3];
-            }
-        }
+    // Each patch of side by side blocks where in(block) holds, all of one kind, handed to use.
+    std::vector<bool> visited(ground.size());
+    std::vector<s32> todo, patch;
+    const auto patches = [&](const auto& in, const auto& use) {
+        visited.assign(ground.size(), false);
         for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
         {
-            if (ground[b] != kField)
+            if (visited[b] || !in(b))
             {
                 continue;
             }
-            const auto distance = [&](s32 k) {
-                const f32 dr = block[b * 3] - mean[k][0], dg = block[b * 3 + 1] - mean[k][1], db = block[b * 3 + 2] - mean[k][2];
-                return dr * dr + dg * dg + db * db;
-            };
-            // Only a clear mismatch moves a block: a shade between two kinds keeps its type.
-            s32 best = ground[b];
-            f32 nearest = kRetype * distance(best);
-            for (s32 k = kRoad; k <= kField; k++)
+            patch.clear();
+            todo.push_back(b);
+            visited[b] = true;
+            while (!todo.empty())
             {
-                if (sum[k][3] && distance(k) < nearest)
+                const s32 at = todo.back();
+                todo.pop_back();
+                patch.push_back(at);
+                const s32 x = at % kMapBlocks, y = at / kMapBlocks;
+                const s32 next[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+                for (const auto& q : next)
                 {
-                    nearest = distance(k);
-                    best = k;
+                    const s32 nb = q[1] * kMapBlocks + q[0];
+                    if (q[0] >= 0 && q[1] >= 0 && q[0] < kMapBlocks && q[1] < kMapBlocks && !visited[nb] && ground[nb] == ground[b] && in(nb))
+                    {
+                        visited[nb] = true;
+                        todo.push_back(nb);
+                    }
                 }
             }
-            for (s32 j = 0; j < 4; j++)
+            use(patch);
+        }
+    };
+    // Rails run long: a short stretch is a dead end, a road.
+    const size_t kMinRail = 12;
+    patches([&](s32 b) { return ground[b] == kRail; },
+            [&](const std::vector<s32>& p) {
+                for (s32 at : p)
+                {
+                    ground[at] = p.size() < kMinRail ? static_cast<s8>(kRoad) : ground[at];
+                }
+            });
+    f32 sum[kNumGrounds][4] = {};
+    const auto move = [&](s32 b, s32 kind) {
+        for (s32 j = 0; j < 4; j++)
+        {
+            const f32 v = j < 3 ? block[b * 3 + j] : 1.0f;
+            if (ground[b] >= 0)
             {
-                const f32 v = j < 3 ? block[b * 3 + j] : 1.0f;
                 sum[ground[b]][j] -= v;
-                sum[best][j] += v;
             }
-            ground[b] = static_cast<s8>(best);
+            sum[kind][j] += v;
+        }
+        ground[b] = static_cast<s8>(kind);
+    };
+    const std::vector<s8> typed = ground;
+    for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
+    {
+        ground[b] = -1;
+        move(b, typed[b]);
+    }
+    // Levels also mark car parks as fields (Residential): a field as dark as the roads is one, the two kinds' colours
+    // settling over a few rounds; a patch smaller than a few blocks stays a field.
+    const f32 kRetype = 0.55f;
+    const size_t kMinPatch = 4;
+    for (s32 round = 0; round < 4; round++)
+    {
+        f32 mean[2][3];
+        for (s32 j = 0; j < 3; j++)
+        {
+            mean[0][j] = sum[kRoad][3] ? sum[kRoad][j] / sum[kRoad][3] : 0.0f;
+            mean[1][j] = sum[kField][3] ? sum[kField][j] / sum[kField][3] : 0.0f;
+        }
+        for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
+        {
+            if (typed[b] != kField || !sum[kRoad][3])
+            {
+                continue;
+            }
+            f32 d[2];
+            for (s32 k = 0; k < 2; k++)
+            {
+                const f32 dr = block[b * 3] - mean[k][0], dg = block[b * 3 + 1] - mean[k][1], db = block[b * 3 + 2] - mean[k][2];
+                d[k] = dr * dr + dg * dg + db * db;
+            }
+            move(b, d[0] < kRetype * d[1] ? kRoad : kField);
         }
     }
-    static const f32 kGain[kNumGrounds] = {0.85f, 0.8f, 1.2f, 1.0f, 1.0f};
+    patches([&](s32 b) { return typed[b] == kField && ground[b] == kRoad; },
+            [&](const std::vector<s32>& p) {
+                for (s32 at : p)
+                {
+                    move(at, p.size() < kMinPatch ? kField : kRoad);
+                }
+            });
+    static const f32 kGain[kNumGrounds] = {0.85f, 0.8f, 1.2f, 1.0f, 0.5f, 1.0f};
     f32 kinds[kNumGrounds][3];
     for (s32 k = 0; k < kNumGrounds; k++)
     {
@@ -637,7 +727,6 @@ void ReadyGlass(Slot frame, f32 inset)
 
 void ReadyScreen()
 {
-
     static u32 sBuiltFrom; // the map's version the screen was built from, plus one
     const u32 version = sPictures[kMapSlot][0].mVersion + 1;
     ReadyArt();
