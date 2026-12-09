@@ -191,8 +191,22 @@ DISPLAY > MINIMAP, off by default and in both styles: it adds what the original 
   flipped as its face word says. A lid more than 60% see-through above the ground is skipped (tree tops, wires),
   and so is a lid tile past the style's 992 (1023 marks a diagonal block's three-sided lid). Roofs lighten as they
   rise, with a cast shadow to the bottom right (`render_map.py`'s shading). Custom levels work as they are.
-- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south); 22
-  blocks across on foot to 36 as the camera rises with speed.
+- **Drawn map:** what the minimap shows, from the map above (the MAP keeps the lids' picture). It (`minimap_look.cpp`, built with the map, about 0.1 s on a PC) shows each block flat in the level's own
+  colours: the ground by kind (road, pavement, field, water: the level's average lid colour for it, livelier) and each
+  building (roof blocks joined at one level) in its roof's average, then lights it as a model: roof edges bevelled and lit from the top
+  left with an outline on their higher side, shadows cast to the bottom right, darker where walls meet the ground. In the
+  SCANNER skin it is on an old monitor (the RADAR shows it plain, for those who want no effects): the screen is slightly curved (the icons placed through the same lens), with fine scanlines, a faint flicker and dark
+  corners under the glass; every 10 s a pale pulse grows from the player to the edge, as a motion tracker's, and every
+  14 s a band rolls down with the picture shifted, as an old monitor losing its sync. Moving lamps leave a short streak in their colour, at most three lamps long.
+- **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south). 24 blocks
+  across on foot, more in the same ratio as the game's view widens when its camera rises with speed (the camera's
+  height above the player plus 8, as `Camera::IsSpriteInView`; 7 at rest), up to 48.
+- **Threats** (`minimap_threats.cpp`), as small lamps in the respect meters' bronze: in red the peds attacking the
+  player (killing or punching them, with a pulsing glow) and the members of the gangs that hate them (respect below
+  -19, `Gang::IsRespectNegativeForPlayer`, as the game's own rule for opening fire); the law's vehicles with someone at
+  the wheel (BonusTracker's fed cars: police blue, SWAT navy, FBI grey, the army's olive), their lights flashing red
+  and blue while the player is wanted, then held at the edge up to twice the map's size away; the law on foot (police,
+  SWAT, FBI, army, guards, roadblocks) in blue only while the player is wanted.
 - **Pins:** the design study's badges (`port/resources/minimap`, from `tools/fullmap.py`'s `badge`): the church
   (the `THREAD_DECLARE5` trigger whose thread starts with `DO_SAVE_GAME`), the garages (`car_shop_130` objects
   the level's script declares or the object pool holds; a garage's row of bays, one pin), the train stations

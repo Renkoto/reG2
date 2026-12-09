@@ -325,7 +325,7 @@ void FindLand()
 // a shadow to the bottom right of what stands higher (render_map.py's shading).
 void BuildMap()
 {
-    static s8 sHeight[kMapBlocks][kMapBlocks];
+    s8 (&sHeight)[kMapBlocks][kMapBlocks] = sHeights;
     static u16 sLid[kMapBlocks][kMapBlocks];
     for (f32& clear : sTileClear)
     {
@@ -690,6 +690,7 @@ void ReadGangColour(s32 arrowColour)
 
 Picture sPictures[kNumSlots][2];
 bool sWater[kMapBlocks][kMapBlocks];
+s8 sHeights[kMapBlocks][kMapBlocks];
 std::vector<Pin> sPins;
 std::vector<Turf> sTurfs;
 std::vector<Gang*> sGangs;
@@ -898,6 +899,7 @@ void Reset()
     if (!IsNetworkGame() && gGtx_0x106C && gMap_0x370 && gMap_0x370->mpDmap && gMap_0x370->mpDmap->mBlock && Load())
     {
         BuildMap();
+        ReadyScreen();
         FindDistricts();
         sBuilt = true;
     }

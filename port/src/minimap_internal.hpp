@@ -13,6 +13,7 @@ class Hud_ArrowTargets;
 
 void port_DrawMinimap(s32 slot, s32 width, s32 height, const u32* pRgba, u32 version, const f32* pXyuv, const u32* pColours, s32 count);
 void port_ClipMinimap(const f32* pRect);
+void port_AddMinimap(bool add);
 
 namespace PortMinimap
 {
@@ -41,6 +42,13 @@ enum Slot
     kZoomInSlot,        // the MAP's buttons
     kZoomOutSlot,
     kButtonSlot, // blank, the player's arrow drawn on it
+    // The minimap's drawn map, the scanner's old monitor glass and the icons' lamps (minimap_look.cpp), drawn in code.
+    kScreenSlot, // the drawn map
+    kGlassSlot,
+    kHaloSlot,      // a soft round glow, white, to tint
+    kBeadSlot,      // a lamp's cap, grey to tint
+    kBeadShineSlot, // its highlight
+    kBeadRimSlot,   // its bronze ring, as the respect meters' rims
     kNumSlots,
 };
 
@@ -62,6 +70,8 @@ const s32 kTexelsPerBlock = 4;
 const s32 kMapTexels = kMapBlocks * kTexelsPerBlock;
 // Water, or no lid at all (the sea round the city), per block.
 extern bool sWater[kMapBlocks][kMapBlocks];
+// The level of each column's top lid as the map shows it (1 and 2 the ground, 3 up roofs).
+extern s8 sHeights[kMapBlocks][kMapBlocks];
 
 struct Pin
 {
@@ -128,6 +138,8 @@ struct View
     f32 mPixelsPerBlock;
     f32 mAlpha;
     bool mRound = false; // the map a disc in mHole, its edge round
+    f32 mLens = 0.0f;    // how much the middle is magnified, as under a glass dome (0 flat)
+    f32 mBleed = 0.0f;   // how far past the hole the map is drawn, under the frame (screen pixels)
 };
 // For icons alone (the MAP's key and buttons): at the HUD scale ui, opaque.
 View IconView(f32 ui);
@@ -146,6 +158,25 @@ bool ToScreen(const View& v, f32 wx, f32 wy, f32 inset, f32 maxOut, f32* pX, f32
 // Full inside the map, fading to half from 1 to 5 times its size.
 f32 EdgeAlpha(f32 out);
 void DrawMap(const View& v, bool styled);
+// A point dx, dy from the map's middle (screen pixels, flat) where the view's lens shows it.
+void Lens(const View& v, f32* pDx, f32* pDy);
+
+// The minimap's map (minimap_look.cpp): drawn from the map (with the level), the lens (0 flat), the map drawn,
+// with the scanner skin the pulse and rolling band now and then, then over the icons its scanlines, flicker and glass.
+void ReadyScreen();
+// The old monitor's glass shaped by that frame's opening (its hole inset HUD pixels in), built once for it.
+void ReadyGlass(Slot frame, f32 inset);
+f32 ScreenLens();
+void DrawScreenMap(const View& v);
+void DrawScreenOver(const View& v);
+// Each step: the pulse, the band and the flicker go on.
+void StepScreen();
+// A lamp of that colour (r, g, b), size HUD pixels across, as the HUD's lamps; a glow added round a point, premultiplied.
+void DrawBead(const View& v, f32 x, f32 y, f32 size, const f32* pRgb, f32 alpha);
+void DrawGlow(const View& v, f32 x, f32 y, f32 size, f32 r, f32 g, f32 b);
+
+// The peds attacking the player, the gangs that hate them, and the law (minimap_threats.cpp).
+void DrawThreats(const View& v);
 // A gang's icon from the respect meters, size HUD pixels wide.
 void DrawGangIcon(const View& v, s32 arrowColour, f32 x, f32 y, f32 size);
 // A phone's badge: the arrow's colour 1 yellow, 2 red, 3 green, else a gang's information phone.

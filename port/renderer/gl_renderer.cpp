@@ -1280,9 +1280,11 @@ void GLRenderer::ApplyClip()
     }
     const f32 sx = (f32)mTargetW / mLogicalW;
     const f32 sy = (f32)mTargetH / mLogicalH;
+    // Rounded outward: every pixel the rectangle touches stays drawable.
+    const GLint x0 = (GLint)floorf(mClip[0] * sx), y0 = (GLint)floorf(mClip[1] * sy);
+    const GLint x1 = (GLint)ceilf(mClip[2] * sx), y1 = (GLint)ceilf(mClip[3] * sy);
     gl.glEnable(GL_SCISSOR_TEST);
-    gl.glScissor((GLint)(mClip[0] * sx), (GLint)(mClip[1] * sy), (GLsizei)((mClip[2] - mClip[0]) * sx),
-                 (GLsizei)((mClip[3] - mClip[1]) * sy));
+    gl.glScissor(x0, y0, x1 - x0, y1 - y0);
 }
 
 void GLRenderer::CreateLightGrid()

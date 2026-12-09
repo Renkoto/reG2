@@ -23,6 +23,7 @@
 #endif
 #include <math.h>
 #include <string.h>
+#include <vector>
 #endif
 
 namespace PortMinimap
@@ -49,7 +50,8 @@ struct Skin
 // In the order of the setting's names (settings.cpp kMinimapSkins).
 const Skin kSkins[] = {
     // J, the police scanner (tools/designs.py police_scanner2 at 100x100).
-    {kScannerFrameSlot, kScannerGlassSlot, 100.0f, 100.0f, 13.0f, false, kScannerLampGangSlot, kScannerLampHostileSlot,
+    // Its own glass gives way to the old monitor's (minimap_look.cpp).
+    {kScannerFrameSlot, kNumSlots, 100.0f, 100.0f, 13.0f, false, kScannerLampGangSlot, kScannerLampHostileSlot,
      {40.0f, 2.0f}, {89.0f, 4.0f}},
     // K, a plain black round radar after GTA3's (tools/designs.py radar_ring at 88x88).
     {kRadarFrameSlot, kNumSlots, 88.0f, 88.0f, 3.0f, true, kNumSlots, kNumSlots, {0, 0}, {0, 0}},
@@ -59,16 +61,65 @@ const f32 kGangIconSize = 8.0f;
 // A gang that hates the player: its respect at most this.
 const s32 kHostileRespect = -20;
 
-// Blocks across the map: closer on foot, further out as the camera rises with speed (its height 0 to 14).
-const f32 kMinBlocksAcross = 22.0f;
-const f32 kMaxBlocksAcross = 36.0f;
-const f32 kBlocksPerCameraHeight = 1.0f;
+// Blocks across the map: as many on foot, more in the same ratio as the game's view widens when its camera rises
+// with speed.
+const f32 kMinBlocksAcross = 24.0f;
+const f32 kMaxBlocksAcross = 48.0f;
+const f32 kRestHeight = 7.0f;
 
-f32 BlocksAcross()
+f32 BlocksAcross(const Sprite* pSprite)
 {
-    return fminf(fmaxf(kMinBlocksAcross + kBlocksPerCameraHeight * ToF(gViewCamera->mCurPos.mZ), kMinBlocksAcross), kMaxBlocksAcross);
+    // The game's view is as wide as the camera's height above the player plus 8 (Camera::IsSpriteInView), 7 at rest.
+    const f32 height = ToF(gViewCamera->mCurPos.mZ) - ToF(pSprite->mZpos) + 8.0f;
+    return fminf(fmaxf(kMinBlocksAcross * height / kRestHeight, kMinBlocksAcross), kMaxBlocksAcross);
 }
 
+
+// A frame's see-through gaps (frame J's vents and the strip beside them) filled with its dark brown, once, so the game
+// no longer shows through: texels outside the map's hole (inset texels at 1x) with the frame on both sides of them in
+// their row or in their column. Rounded corners keep their outside.
+void SealFrame(Slot slot, f32 inset)
+{
+    static bool sSealed[kNumSlots];
+    if (sSealed[slot])
+    {
+        return;
+    }
+    sSealed[slot] = true;
+    for (s32 s = 0; s < 2; s++)
+    {
+        Picture& p = sPictures[slot][s];
+        const s32 w = p.mWidth, h = p.mHeight, hole = static_cast<s32>(inset * (s + 1) + 0.5f);
+        const auto solid = [&](s32 x, s32 y) { return (p.mPixels[static_cast<size_t>(y) * w + x] >> 24) >= 128; };
+        std::vector<s32> rowFirst(h, w), rowLast(h, -1), colFirst(w, h), colLast(w, -1);
+        for (s32 y = 0; y < h; y++)
+        {
+            for (s32 x = 0; x < w; x++)
+            {
+                if (solid(x, y))
+                {
+                    rowFirst[y] = rowFirst[y] < x ? rowFirst[y] : x;
+                    rowLast[y] = x;
+                    colFirst[x] = colFirst[x] < y ? colFirst[x] : y;
+                    colLast[x] = y;
+                }
+            }
+        }
+        for (s32 y = 0; y < h; y++)
+        {
+            for (s32 x = 0; x < w; x++)
+            {
+                const bool inHole = x >= hole && x < w - hole && y >= hole && y < h - hole;
+                const bool enclosed = (x > rowFirst[y] && x < rowLast[y]) || (y > colFirst[x] && y < colLast[x]);
+                if (!inHole && enclosed && !solid(x, y))
+                {
+                    p.mPixels[static_cast<size_t>(y) * w + x] = Rgba(0.1f, 0.07f, 0.05f, 1.0f);
+                }
+            }
+        }
+        p.mVersion++;
+    }
+}
 
 // Pins up to this many times the map's half size away show at its edge.
 const f32 kPinLeadOut = 2.0f;
@@ -266,8 +317,10 @@ bool ToScreen(const View& v, f32 wx, f32 wy, f32 inset, f32 maxOut, f32* pX, f32
         return false;
     }
     const f32 k = out > 1.0f ? 1.0f / out : 1.0f;
-    *pX = v.mCentreX + dx * k;
-    *pY = v.mCentreY + dy * k;
+    f32 lx = dx * k, ly = dy * k;
+    Lens(v, &lx, &ly);
+    *pX = v.mCentreX + lx;
+    *pY = v.mCentreY + ly;
     return true;
 }
 
@@ -555,7 +608,7 @@ void Draw()
     v.mCentreY = (v.mHole[1] + v.mHole[3]) / 2;
     v.mPlayerX = ToF(pSprite->mXy.x);
     v.mPlayerY = ToF(pSprite->mXy.y);
-    v.mPixelsPerBlock = (v.mHole[2] - v.mHole[0]) / BlocksAcross();
+    v.mPixelsPerBlock = (v.mHole[2] - v.mHole[0]) / BlocksAcross(pSprite);
     // A brief's face (from x 8 of the layout, which is centred) and text reach this corner on narrower screens: faded
     // while one shows there.
     f32 briefLeft;
@@ -565,19 +618,30 @@ void Draw()
     }
     v.mAlpha = !top && gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
 
-    port_ClipMinimap(v.mHole);
-    DrawMap(v, false);
+    v.mLens = ScreenLens();
+    if (!skin.mRound)
+    {
+        ReadyGlass(skin.mFrame, skin.mInset);
+    }
+    // The map a little past the hole, under the frame: no gap where the frame's edge falls between pixels.
+    v.mBleed = v.mRound ? 0.0f : v.mUi;
+    const f32 clip[4] = {v.mHole[0] - v.mBleed, v.mHole[1] - v.mBleed, v.mHole[2] + v.mBleed, v.mHole[3] + v.mBleed};
+    port_ClipMinimap(clip);
+    DrawScreenMap(v);
+    DrawThreats(v);
     DrawMarkers(v, ToF(pSprite->mZpos), false);
     DrawPlayer(v, pSprite, v.mCentreX, v.mCentreY);
+    DrawTurfs(v);
+    DrawScreenOver(v);
     port_ClipMinimap(NULL);
     const f32 frameX = frameLeft + skin.mW / 2 * v.mUi, frameY = frameTop + skin.mH / 2 * v.mUi;
     if (skin.mGlass != kNumSlots)
     {
         DrawIcon(v, skin.mGlass, frameX, frameY, Rgba(1, 1, 1, v.mAlpha));
     }
+    SealFrame(skin.mFrame, skin.mInset);
     DrawIcon(v, skin.mFrame, frameX, frameY, Rgba(1, 1, 1, v.mAlpha));
     DrawLamps(v, skin, frameLeft, frameTop);
-    DrawTurfs(v);
     sHidesArrows = PortSettings::MinimapOnly();
 #endif
 }
@@ -595,9 +659,10 @@ void Update()
     const Sprite* pSprite = gViewCamera && !IsNetworkGame() ? ReadySprite() : NULL;
     if (pSprite)
     {
-        PortExplored::Mark(ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), BlocksAcross());
+        PortExplored::Mark(ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), BlocksAcross(pSprite));
     }
     Step();
+    StepScreen();
     Hud_Arrow& arrow = *WaypointArrow();
     Player* pPlayer = gGame_0x40 ? gGame_0x40->mLocalPlayer : NULL;
     if (!sWaypoint || !pPlayer || IsNetworkGame())
