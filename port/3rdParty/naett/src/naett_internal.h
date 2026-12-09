@@ -27,7 +27,9 @@
 #include <curl/curl.h>
 #endif
 
-#ifdef __FreeBSD__
+// reG2: OpenBSD and NetBSD use the Linux code too.
+#if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+#define NAETT_BSD 1
 #include <curl/curl.h>
 #endif
 
@@ -106,7 +108,7 @@ typedef struct {
     pthread_t workerThread;
     int closeRequested;
 #endif
-#if __LINUX__ || defined(__FreeBSD__)
+#if __LINUX__ || NAETT_BSD
     struct curl_slist* headerList;
 #endif
 #if __WINDOWS__

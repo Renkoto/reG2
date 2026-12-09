@@ -15,8 +15,23 @@ endif()
 #   Windows (MinGW): cmake -S port -B build_port -G Ninja -DCMAKE_TOOLCHAIN_FILE=port/toolchain-mingw32-clang.cmake -DSDL3_DIR=...
 #   Linux:           cmake -S port -B build_linux -G Ninja -DCMAKE_TOOLCHAIN_FILE=port/toolchain-linux32-clang.cmake
 #   Linux x86_64:    cmake -S port -B build_linux64 -G Ninja -DCMAKE_TOOLCHAIN_FILE=port/toolchain-linux64-clang.cmake
+#   FreeBSD, OpenBSD, NetBSD (x86_64, native): cmake -S port -B build_bsd -G Ninja -DCMAKE_TOOLCHAIN_FILE=port/toolchain-bsd-clang.cmake
 
 set(ROOT ${CMAKE_CURRENT_LIST_DIR}/..)
+
+# FreeBSD, OpenBSD and NetBSD build natively. Their packages install under a prefix the compiler does not search.
+if(CMAKE_SYSTEM_NAME MATCHES "^(FreeBSD|OpenBSD|NetBSD)$")
+    set(GTA2_BSD ON)
+    if(DEFINED ENV{LOCALBASE})
+        set(bsd_localbase $ENV{LOCALBASE})
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
+        set(bsd_localbase /usr/pkg)
+    else()
+        set(bsd_localbase /usr/local)
+    endif()
+    set(GTA2_LOCALBASE ${bsd_localbase} CACHE PATH "BSD: where the packages install (SDL3, libarchive, unshield, OpenAL Soft, libcurl)")
+    list(APPEND CMAKE_PREFIX_PATH ${GTA2_LOCALBASE})
+endif()
 
 # x.y.z with an optional suffix; the release builds take it from the tag (v0.2.0: 0.2.0).
 set(GTA2_VERSION "0.1.0-dev" CACHE STRING "reG2's version")
@@ -241,8 +256,17 @@ else()
             target_link_libraries(naett PRIVATE log)
         else()
             # libcurl is loaded at run time, so that the game starts without it; its headers are needed to build.
-            include(CheckIncludeFile)
-            check_include_file(curl/curl.h GTA2_HAVE_CURL_H)
+            if(GTA2_BSD)
+                # check_include_file does not look in the packages' prefix
+                find_path(GTA2_CURL_INCLUDE_DIR curl/curl.h)
+                if(GTA2_CURL_INCLUDE_DIR)
+                    set(GTA2_HAVE_CURL_H ON)
+                    target_include_directories(naett SYSTEM PRIVATE ${GTA2_CURL_INCLUDE_DIR})
+                endif()
+            else()
+                include(CheckIncludeFile)
+                check_include_file(curl/curl.h GTA2_HAVE_CURL_H)
+            endif()
             if(NOT GTA2_HAVE_CURL_H)
                 message(FATAL_ERROR "The update check needs libcurl's headers (libcurl4-openssl-dev, libcurl-devel, curl), "
                     "or -DGTA2_UPDATE_CHECK=OFF")
@@ -326,6 +350,21 @@ else()
             target_include_directories(gta2gl PRIVATE ${CMAKE_CURRENT_LIST_DIR}/renderer/khronos)
         elseif(NOT EMSCRIPTEN)
             target_link_options(gta2 PRIVATE ${arch_flags} -Wl,--no-dependent-libraries -Wl,--error-limit=0)
+        endif()
+        if(GTA2_BSD)
+            # StdAfx.h's <malloc.h>: macOS's stand-in. <execinfo.h> is in FreeBSD's and NetBSD's libexecinfo, not in OpenBSD.
+            target_include_directories(gta2 PRIVATE ${compat}/macos)
+            include(CheckIncludeFile)
+            check_include_file(execinfo.h GTA2_HAVE_EXECINFO)
+            if(GTA2_HAVE_EXECINFO)
+                target_link_libraries(gta2 PRIVATE execinfo)
+            else()
+                target_include_directories(gta2 PRIVATE ${compat}/noexecinfo)
+            endif()
+            if(CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
+                # dlopen finds libcurl and OpenAL Soft in pkgsrc's lib only through the executable's run path.
+                set_target_properties(gta2 PROPERTIES BUILD_RPATH ${GTA2_LOCALBASE}/lib INSTALL_RPATH ${GTA2_LOCALBASE}/lib)
+            endif()
         endif()
     endif()
 endif()
