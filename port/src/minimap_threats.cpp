@@ -13,11 +13,15 @@
 #include "sprite.hpp"
 #include <SDL3/SDL.h>
 #include <math.h>
+#include <string.h>
+#include <vector>
 
 namespace PortMinimap
 {
 namespace
 {
+const s32 kTrailSamples = 3;
+const u32 kTrailEveryMs = 90;
 // The law's vehicles (BonusTracker's fed cars), by kind.
 enum Law
 {
@@ -77,6 +81,52 @@ bool Attacking(const Ped* pPed, const Ped* pTarget)
            (pPed->mInternalTargetPed == pTarget && attack(pPed->mInternalObjective));
 }
 
+// A moving lamp leaves a short trail, as a radar's phosphor fades: where it was these last samples, in the world.
+struct Trail
+{
+    const void* mKey;
+    f32 mX[kTrailSamples], mY[kTrailSamples];
+    s32 mCount;
+    u32 mDrawn; // the frame it was last drawn in
+};
+std::vector<Trail> sTrails;
+u32 sFrame;
+bool sSample; // this frame takes a new sample
+
+// The lamp of key at (wx, wy), after its trail, faint and smaller further back.
+void DrawLamp(const View& v, const void* key, f32 wx, f32 wy, f32 x, f32 y, f32 size, const f32* pRgb, f32 alpha)
+{
+    Trail* pTrail = NULL;
+    for (Trail& t : sTrails)
+    {
+        pTrail = t.mKey == key ? &t : pTrail;
+    }
+    if (!pTrail)
+    {
+        sTrails.push_back(Trail{key, {}, {}, 0, 0});
+        pTrail = &sTrails.back();
+    }
+    pTrail->mDrawn = sFrame;
+    if (sSample)
+    {
+        memmove(pTrail->mX + 1, pTrail->mX, sizeof(f32) * (kTrailSamples - 1));
+        memmove(pTrail->mY + 1, pTrail->mY, sizeof(f32) * (kTrailSamples - 1));
+        pTrail->mX[0] = wx;
+        pTrail->mY[0] = wy;
+        pTrail->mCount = pTrail->mCount < kTrailSamples ? pTrail->mCount + 1 : kTrailSamples;
+    }
+    for (s32 k = pTrail->mCount - 1; k >= 1; k--)
+    {
+        f32 gx, gy, out;
+        const f32 dx = pTrail->mX[k] - wx, dy = pTrail->mY[k] - wy;
+        if (dx * dx + dy * dy > 0.09f && ToScreen(v, pTrail->mX[k], pTrail->mY[k], 3.0f * v.mUi, 1.0f, &gx, &gy, &out))
+        {
+            DrawBead(v, gx, gy, size * (1.0f - 0.12f * k), pRgb, alpha * 0.28f / k);
+        }
+    }
+    DrawBead(v, x, y, size, pRgb, alpha);
+}
+
 // A law lamp's colour by its kind.
 void LawColour(Law law, f32* pRgb)
 {
@@ -97,6 +147,11 @@ void DrawThreats(const View& v)
         return;
     }
     const bool wanted = pMe->get_wanted_star_count() > 0;
+    static Uint64 sNextSample;
+    const Uint64 now = SDL_GetTicks();
+    sFrame++;
+    sSample = now >= sNextSample;
+    sNextSample = sSample ? now + kTrailEveryMs : sNextSample;
     const f32 t = SDL_GetTicks() / 1000.0f;
     const bool flash = fmodf(t * 3.0f, 1.0f) < 0.5f; // the sirens' half beats, red then blue
     const f32 pulse = 0.5f + 0.5f * sinf(t * 2 * 3.14159265f * 2.0f);
@@ -115,14 +170,14 @@ void DrawThreats(const View& v)
         {
             continue;
         }
-        const f32 alpha = EdgeAlpha(out) * v.mAlpha * SweepLight(v, x, y);
+        const f32 alpha = EdgeAlpha(out) * v.mAlpha;
         if (wanted)
         {
             DrawGlow(v, x, y, 12.0f, flash ? 0.65f * alpha : 0.0f, 0.04f * alpha, flash ? 0.0f : 0.75f * alpha);
         }
         f32 rgb[3];
         LawColour(law, rgb);
-        DrawBead(v, x, y, law == kArmy ? 10.0f : 9.0f, rgb, alpha);
+        DrawLamp(v, pCar, ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), x, y, law == kArmy ? 10.0f : 9.0f, rgb, alpha);
     }
 
     // Peds: the law on foot while wanted, the attackers and the hostile gangs' members.
@@ -144,23 +199,31 @@ void DrawThreats(const View& v)
         {
             continue;
         }
-        const f32 alpha = EdgeAlpha(out) * v.mAlpha * SweepLight(v, x, y);
+        const f32 alpha = EdgeAlpha(out) * v.mAlpha;
         if (law)
         {
             const f32 blue[3] = {0.4f, 0.55f, 0.9f};
-            DrawBead(v, x, y, 7.0f, blue, alpha);
+            DrawLamp(v, pPed, ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), x, y, 7.0f, blue, alpha);
             continue;
         }
         const f32 red[3] = {0.95f, 0.2f, 0.12f};
         if (attacking)
         {
             DrawGlow(v, x, y, 10.0f + 3.0f * pulse, 0.6f * alpha * pulse, 0.05f * alpha * pulse, 0.0f);
-            DrawBead(v, x, y, 8.0f, red, alpha);
+            DrawLamp(v, pPed, ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), x, y, 8.0f, red, alpha);
         }
         else
         {
             const f32 dull[3] = {0.8f, 0.22f, 0.15f};
-            DrawBead(v, x, y, 7.0f, dull, alpha);
+            DrawLamp(v, pPed, ToF(pSprite->mXy.x), ToF(pSprite->mXy.y), x, y, 7.0f, dull, alpha);
+        }
+    }
+    // Those not drawn this frame are gone, or out of view: their trails with them.
+    for (size_t i = sTrails.size(); i-- > 0;)
+    {
+        if (sTrails[i].mDrawn != sFrame)
+        {
+            sTrails.erase(sTrails.begin() + i);
         }
     }
 }

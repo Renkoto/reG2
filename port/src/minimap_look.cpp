@@ -1,8 +1,10 @@
-// The minimap's old monitor (MINIMAP SCREEN): the map as a lit model, slightly curved, its colours faded, fine scanlines,
-// dark corners under the glass, and a faint radar sweep that lights the icons as it passes. Also the icons' beads and glows.
+// The minimap's old monitor (MINIMAP SCREEN): the map drawn flat in the level's colours and lit as a model, slightly
+// curved, with fine scanlines, a faint flicker, dark corners under the glass, now and then a radar pulse from the player
+// and a band rolling down the screen. Also the icons' lamps and glows.
 #include "minimap_internal.hpp"
 #if defined(GTA2_PORT_SDL)
 #include "settings.hpp"
+#include "map_0x370.hpp"
 #include <SDL3/SDL.h>
 #include <math.h>
 #include <string.h>
@@ -13,13 +15,22 @@ namespace
 {
 const f32 kPi = 3.14159265f;
 const s32 kGlassSize = 96;
-// The sweep: a turn in this many seconds, its trail this wide, at this strength.
-const f32 kSweepSeconds = 2.4f;
-const f32 kSweepTrail = 1.9f;
-const f32 kSweepStrength = 0.4f;
+// The pulse: once every so many seconds, from the player to the edge in this many.
+const f32 kPulseEvery = 10.0f;
+const f32 kPulseSeconds = 1.4f;
+// Now and then a band rolls down the screen as an old monitor loses its sync: so long, so tall (of the screen), the
+// picture inside it shifted sideways by so many HUD pixels.
+const f32 kRollEvery = 14.0f;
+const f32 kRollSeconds = 0.9f;
+const f32 kRollHeight = 0.14f;
+const f32 kRollShift = 1.5f;
+// The flicker: the screen up to this much darker.
+const f32 kFlicker = 0.02f;
 const f32 kScreenLens = 0.15f;
 
-f32 sSweep; // the beam, radians clockwise from north
+f32 sPulseTime;       // seconds into the pulse's period
+f32 sRollTime = 6.0f; // seconds into the rolling band's period, apart from the pulse
+f32 sFlicker;         // how much darker the screen is this moment
 
 f32 Clamp01(f32 v)
 {
@@ -83,12 +94,139 @@ f32 Channel(u32 c, s32 k)
     return ((c >> (8 * k)) & 0xFF) / 255.0f;
 }
 
-// The city as a lit model on an old monitor: roof edges bevelled and lit from the top left, shadows cast to the bottom
-// right, darker where walls meet the ground; its colours a little faded toward a cool green, blacks lifted.
+// A block's ground as the map shows it: the sea, a road, a pavement, a field or a roof (above the ground's two levels).
+enum Ground
+{
+    kSea,
+    kRoad,
+    kPavement,
+    kField,
+    kRoof,
+    kNumGrounds,
+};
+
+Ground GroundAt(s32 bx, s32 by)
+{
+    if (sWater[by][bx])
+    {
+        return kSea;
+    }
+    const s32 z = sHeights[by][bx];
+    if (z > 2)
+    {
+        return kRoof;
+    }
+    const gmp_block_info* pBlock = gMap_0x370->GetBlockOrNull(static_cast<u8>(bx), static_cast<u8>(by), static_cast<u8>(z < 0 ? 0 : z));
+    const s32 type = pBlock ? pBlock->mSlopeType & 3 : PAVEMENT;
+    return type == ROAD ? kRoad : (type == FIELD ? kField : kPavement);
+}
+
+// Saturation times sat round its grey, then times gain.
+void Boost(const f32* pIn, f32 gain, f32 sat, f32* pOut)
+{
+    const f32 grey = 0.3f * pIn[0] + 0.55f * pIn[1] + 0.15f * pIn[2];
+    for (s32 j = 0; j < 3; j++)
+    {
+        pOut[j] = Clamp01((grey + sat * (pIn[j] - grey)) * gain);
+    }
+}
+
+// Each block's flat colour, from the level's own lids: the ground the level's average for its kind, livelier (roads
+// darker, pavements lighter), and each building (roof blocks joined at one level) its roof's average.
+std::vector<f32> FlatColours()
+{
+    const Picture& map = sPictures[kMapSlot][0];
+    std::vector<f32> block(kMapBlocks * kMapBlocks * 3), flat(block.size());
+    std::vector<s8> ground(kMapBlocks * kMapBlocks);
+    f32 sum[kNumGrounds][4] = {};
+    for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
+    {
+        const s32 bx = b % kMapBlocks, by = b / kMapBlocks;
+        for (s32 t = 0; t < kTexelsPerBlock * kTexelsPerBlock; t++)
+        {
+            const u32 c = map.mPixels[static_cast<size_t>(by * kTexelsPerBlock + t / kTexelsPerBlock) * kMapTexels + bx * kTexelsPerBlock + t % kTexelsPerBlock];
+            for (s32 j = 0; j < 3; j++)
+            {
+                block[b * 3 + j] += Channel(c, j) / (kTexelsPerBlock * kTexelsPerBlock);
+            }
+        }
+        ground[b] = static_cast<s8>(GroundAt(bx, by));
+        for (s32 j = 0; j < 3; j++)
+        {
+            sum[ground[b]][j] += block[b * 3 + j];
+        }
+        sum[ground[b]][3] += 1;
+    }
+    static const f32 kGain[kNumGrounds] = {0.85f, 0.8f, 1.2f, 1.0f, 1.0f};
+    f32 kinds[kNumGrounds][3];
+    for (s32 k = 0; k < kNumGrounds; k++)
+    {
+        const f32 average[3] = {sum[k][3] ? sum[k][0] / sum[k][3] : 0.2f, sum[k][3] ? sum[k][1] / sum[k][3] : 0.2f, sum[k][3] ? sum[k][2] / sum[k][3] : 0.2f};
+        Boost(average, kGain[k], 1.8f, kinds[k]);
+    }
+    std::vector<bool> seen(ground.size(), false);
+    std::vector<s32> stack, building;
+    for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
+    {
+        if (ground[b] != kRoof)
+        {
+            memcpy(&flat[b * 3], kinds[ground[b]], sizeof(kinds[0]));
+            continue;
+        }
+        if (seen[b])
+        {
+            continue;
+        }
+        // The building: its roof blocks at this level, side by side.
+        const s8 level = sHeights[b / kMapBlocks][b % kMapBlocks];
+        f32 c[3] = {0, 0, 0};
+        building.clear();
+        stack.push_back(b);
+        seen[b] = true;
+        while (!stack.empty())
+        {
+            const s32 at = stack.back();
+            stack.pop_back();
+            building.push_back(at);
+            for (s32 j = 0; j < 3; j++)
+            {
+                c[j] += block[at * 3 + j];
+            }
+            const s32 x = at % kMapBlocks, y = at / kMapBlocks;
+            const s32 next[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+            for (const auto& q : next)
+            {
+                const s32 nb = q[1] * kMapBlocks + q[0];
+                if (q[0] >= 0 && q[1] >= 0 && q[0] < kMapBlocks && q[1] < kMapBlocks && !seen[nb] && ground[nb] == kRoof &&
+                    sHeights[q[1]][q[0]] == level)
+                {
+                    seen[nb] = true;
+                    stack.push_back(nb);
+                }
+            }
+        }
+        for (f32& v : c)
+        {
+            v /= building.size();
+        }
+        f32 roof[3];
+        Boost(c, 1.0f, 1.5f, roof);
+        for (s32 at : building)
+        {
+            memcpy(&flat[at * 3], roof, sizeof(roof));
+        }
+    }
+    return flat;
+}
+
+// The map as a lit model: each block flat in its colour (FlatColours), roof edges bevelled and lit from the top left
+// with an outline on their higher side, shadows cast to the bottom right, darker where walls meet the ground; a little
+// faded, blacks lifted, as an old monitor shows it.
 void BuildScreen()
 {
     const Picture& map = sPictures[kMapSlot][0];
     Picture& out = sPictures[kScreenSlot][0];
+    const std::vector<f32> flat = FlatColours();
     const std::vector<f32> h = TexelHeights();
     const std::vector<f32> bevel = Blur(h, 1);
     const std::vector<f32> wide = Blur(h, 6);
@@ -112,7 +250,7 @@ void BuildScreen()
             const f32 nx = (b(-1, 0) - b(1, 0)) * 1.3f, ny = (b(0, -1) - b(0, 1)) * 1.3f;
             const f32 nl = sqrtf(nx * nx + ny * ny + 1.0f);
             const f32 diffuse = fmaxf((nx * lx + ny * ly + lz) / nl, 0.0f) / lz;
-            const f32 spec = fmaxf(powf(fmaxf((nx * hx + ny * hy + hz) / (nl * hl), 0.0f), 28.0f) - flatSpec, 0.0f);
+            const f32 spec = 0.5f * fmaxf(powf(fmaxf((nx * hx + ny * hy + hz) / (nl * hl), 0.0f), 28.0f) - flatSpec, 0.0f);
             // What stands higher to the top left shades this texel, the further the more it must rise.
             f32 shadow = 0.0f;
             for (s32 k = 1; k <= 14 && x >= k && y >= k; k++)
@@ -120,16 +258,19 @@ void BuildScreen()
                 shadow = fmaxf(shadow, Clamp01((h[i - static_cast<size_t>(k) * (n + 1)] - h[i] - k * 0.3f) * 1.5f));
             }
             const f32 occlusion = Clamp01((wide[i] - h[i]) * 0.22f);
-            const f32 light = (0.6f + 0.4f * diffuse) * (1.0f - 0.38f * shadow) * (1.0f - occlusion);
-            const u32 c = map.mPixels[i];
-            const f32 red = Channel(c, 0) * light + spec * 0.55f, green = Channel(c, 1) * light + spec * 0.5f;
-            const f32 blue = Channel(c, 2) * light + spec * 0.4f;
-            const f32 lum = 0.3f * red + 0.55f * green + 0.15f * blue;
-            const auto tone = [&](f32 v, f32 tint, f32 lift) {
-                const f32 mixed = fminf(lum + 0.82f * (v - lum), 1.0f);
-                return lift + (1.0f - lift) * tint * mixed / (1.0f + 0.25f * mixed);
+            const f32 edge = x > 0 && x < n - 1 && y > 0 && y < n - 1
+                                 ? Clamp01(fmaxf(fmaxf(h[i] - h[i - 1], h[i] - h[i + 1]), fmaxf(h[i] - h[i - n], h[i] - h[i + n])))
+                                 : 0.0f;
+            const f32 rise = h[i] > 3.0f ? fminf(h[i] - 3.0f, 5.0f) : 0.0f;
+            const f32 light = (0.6f + 0.4f * diffuse) * (1.0f - 0.38f * shadow) * (1.0f - occlusion) * (1.0f + 0.04f * rise) * (1.0f - 0.35f * edge);
+            const f32* c = &flat[((y / kTexelsPerBlock) * kMapBlocks + x / kTexelsPerBlock) * 3];
+            const f32 rgb[3] = {c[0] * light + spec * 0.55f, c[1] * light + spec * 0.5f, c[2] * light + spec * 0.4f};
+            const f32 grey = 0.3f * rgb[0] + 0.55f * rgb[1] + 0.15f * rgb[2];
+            const auto fade = [&](f32 v) {
+                const f32 m = fminf(grey + 0.9f * (v - grey), 1.0f);
+                return 0.035f + 0.965f * m / (1.0f + 0.2f * m);
             };
-            out.mPixels[i] = Rgba(tone(red, 0.97f, 0.03f), tone(green, 1.06f, 0.045f), tone(blue, 1.0f, 0.04f), 1.0f);
+            out.mPixels[i] = Rgba(fade(rgb[0]), fade(rgb[1]), fade(rgb[2]), 1.0f);
         }
     }
     out.mVersion++;
@@ -335,28 +476,43 @@ void DrawLensMap(const View& v, Slot slot)
     DrawPicture(slot, 0, xyuv.data(), colours.data(), count);
 }
 
-// A wedge from the map's middle between two angles (clockwise from north), its colour fading out at the rim.
-void Wedge(const View& v, f32 a0, f32 a1, u32 inner, u32 outer)
+// Now and then a pulse, a pale ring growing from the player to the edge, its inside lit faintly behind it.
+void DrawPulse(const View& v)
 {
-    const f32 r = HalfSize(v) * (v.mRound ? 1.0f : 1.5f);
-    const f32 xyuv[12] = {v.mCentreX, v.mCentreY, 0, 0, v.mCentreX + r * sinf(a0), v.mCentreY - r * cosf(a0), 0, 0,
-                          v.mCentreX + r * sinf(a1), v.mCentreY - r * cosf(a1), 0, 0};
-    const u32 colours[3] = {inner, outer, outer};
-    port_DrawMinimap(-1, 0, 0, NULL, 0, xyuv, colours, 3);
-}
-
-void DrawSweep(const View& v, f32 strength)
-{
-    const s32 kSteps = 28;
-    port_AddMinimap(true);
-    for (s32 i = 0; i < kSteps; i++)
+    if (sPulseTime > kPulseSeconds)
     {
-        const f32 t0 = static_cast<f32>(i) / kSteps, t1 = static_cast<f32>(i + 1) / kSteps;
-        const f32 g = 0.32f * strength * (1.0f - t0) * (1.0f - t0) * v.mAlpha;
-        Wedge(v, sSweep - kSweepTrail * t1, sSweep - kSweepTrail * t0, Rgba(0.05f * g, 0.5f * g, 0.12f * g, 1), Rgba(0.1f * g, g, 0.25f * g, 1));
+        return;
     }
-    const f32 a = strength * v.mAlpha;
-    Wedge(v, sSweep - 0.025f, sSweep + 0.01f, Rgba(0.05f * a, 0.25f * a, 0.08f * a, 1), Rgba(0.25f * a, 0.8f * a, 0.35f * a, 1));
+    const f32 t = sPulseTime / kPulseSeconds;
+    const f32 reach = HalfSize(v) * (v.mRound ? 1.0f : 1.42f);
+    const f32 r = reach * t, w = fmaxf(2.5f * v.mUi, r * 0.18f);
+    const f32 fade = (1.0f - t) * (1.0f - t) * v.mAlpha;
+    const s32 kSides = 64;
+    port_AddMinimap(true);
+    for (s32 i = 0; i < kSides; i++)
+    {
+        const f32 a0 = 2 * kPi * i / kSides, a1 = 2 * kPi * (i + 1) / kSides;
+        const f32 rr[3] = {fmaxf(r - w * 4.0f, 0.0f), fmaxf(r - w, 0.0f), r};
+        const f32 glow[3] = {0.0f, 0.06f * fade, 0.3f * fade};
+        for (s32 k = 0; k < 2; k++)
+        {
+            const f32 q[4][2] = {{rr[k] * sinf(a0), -rr[k] * cosf(a0)}, {rr[k + 1] * sinf(a0), -rr[k + 1] * cosf(a0)},
+                                 {rr[k + 1] * sinf(a1), -rr[k + 1] * cosf(a1)}, {rr[k] * sinf(a1), -rr[k] * cosf(a1)}};
+            const f32 g[4] = {glow[k], glow[k + 1], glow[k + 1], glow[k]};
+            f32 xyuv[24];
+            u32 colours[6];
+            const s32 order[6] = {0, 1, 2, 0, 2, 3};
+            for (s32 n = 0; n < 6; n++)
+            {
+                xyuv[n * 4] = v.mCentreX + q[order[n]][0];
+                xyuv[n * 4 + 1] = v.mCentreY + q[order[n]][1];
+                xyuv[n * 4 + 2] = xyuv[n * 4 + 3] = 0;
+                const f32 c = g[order[n]];
+                colours[n] = Rgba(0.8f * c, 0.9f * c, c, 1);
+            }
+            port_DrawMinimap(-1, 0, 0, NULL, 0, xyuv, colours, 6);
+        }
+    }
     port_AddMinimap(false);
 }
 
@@ -410,7 +566,17 @@ void StepScreen()
     const Uint64 now = SDL_GetTicks();
     const f32 dt = sLast ? fminf((now - sLast) / 1000.0f, 0.1f) : 0.0f;
     sLast = now;
-    sSweep = remainderf(sSweep + dt * 2 * kPi / kSweepSeconds, 2 * kPi);
+    sPulseTime = fmodf(sPulseTime + dt, kPulseEvery);
+    sRollTime = fmodf(sRollTime + dt, kRollEvery);
+    // A faint flicker: a new brightness some twenty times a second.
+    static u32 sSeed = 1;
+    static Uint64 sNextFlicker;
+    if (now >= sNextFlicker)
+    {
+        sNextFlicker = now + 50;
+        sSeed = sSeed * 1664525u + 1013904223u;
+        sFlicker = kFlicker * ((sSeed >> 8) & 0xFF) / 255.0f;
+    }
 }
 
 void DrawScreenMap(const View& v)
@@ -422,7 +588,21 @@ void DrawScreenMap(const View& v)
     }
     ReadyScreen();
     DrawLensMap(v, kScreenSlot);
-    DrawSweep(v, kSweepStrength);
+    // The rolling band: the map again inside it, shifted.
+    if (sRollTime < kRollSeconds)
+    {
+        const f32 h = v.mHole[3] - v.mHole[1], top = v.mHole[1] - kRollHeight * h + (1.0f + kRollHeight) * h * sRollTime / kRollSeconds;
+        const f32 band[4] = {v.mHole[0], fmaxf(top, v.mHole[1]), v.mHole[2], fminf(top + kRollHeight * h, v.mHole[3])};
+        if (band[3] > band[1])
+        {
+            View shifted = v;
+            shifted.mCentreX += kRollShift * v.mUi;
+            port_ClipMinimap(band);
+            DrawLensMap(shifted, kScreenSlot);
+            port_ClipMinimap(v.mHole);
+        }
+    }
+    DrawPulse(v);
 }
 
 void DrawScreenOver(const View& v)
@@ -432,23 +612,25 @@ void DrawScreenOver(const View& v)
         return;
     }
     DrawScanlines(v, 0.16f);
+    DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0, 0, 0, sFlicker * v.mAlpha));
+    if (sRollTime < kRollSeconds)
+    {
+        const f32 h = v.mHole[3] - v.mHole[1], top = v.mHole[1] - kRollHeight * h + (1.0f + kRollHeight) * h * sRollTime / kRollSeconds;
+        port_AddMinimap(true);
+        const f32 g = 0.05f * v.mAlpha, edge = 0.1f * v.mAlpha;
+        DrawRect(v.mHole[0], fmaxf(top, v.mHole[1]), v.mHole[2], fminf(top + kRollHeight * h, v.mHole[3]), Rgba(g, g, g, 1));
+        const f32 line = top + kRollHeight * h;
+        if (line > v.mHole[1] && line < v.mHole[3])
+        {
+            DrawRect(v.mHole[0], line - v.mUi * 0.7f, v.mHole[2], line, Rgba(edge, edge, edge, 1));
+        }
+        port_AddMinimap(false);
+    }
     const f32 xyuv[24] = {v.mHole[0], v.mHole[1], 0, 0, v.mHole[2], v.mHole[1], 1, 0, v.mHole[2], v.mHole[3], 1, 1,
                           v.mHole[0], v.mHole[1], 0, 0, v.mHole[2], v.mHole[3], 1, 1, v.mHole[0], v.mHole[3], 0, 1};
     const u32 c = Rgba(1, 1, 1, v.mAlpha);
     const u32 colours[6] = {c, c, c, c, c, c};
     DrawPicture(v.mRound ? kGlassRoundSlot : kGlassSlot, v.mScale, xyuv, colours, 6);
-}
-
-f32 SweepLight(const View& v, f32 x, f32 y)
-{
-    if (!PortSettings::MinimapScreen())
-    {
-        return 1.0f;
-    }
-    const f32 angle = atan2f(x - v.mCentreX, v.mCentreY - y);
-    f32 since = remainderf(sSweep - angle, 2 * kPi);
-    since = since < 0 ? since + 2 * kPi : since;
-    return 0.75f + 0.25f * expf(-since * 1.4f);
 }
 
 void DrawBead(const View& v, f32 x, f32 y, f32 size, const f32* pRgb, f32 alpha)

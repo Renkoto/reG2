@@ -192,11 +192,13 @@ DISPLAY > MINIMAP, off by default and in both styles: it adds what the original 
   and so is a lid tile past the style's 992 (1023 marks a diagonal block's three-sided lid). Roofs lighten as they
   rise, with a cast shadow to the bottom right (`render_map.py`'s shading). Custom levels work as they are.
 - **MINIMAP SCREEN** (DISPLAY, with MINIMAP): OLD MONITOR by default, or FLAT for the map as it is. The old monitor
-  (`minimap_look.cpp`) shows the map as a lit model, built with the map: roof edges bevelled and lit from the top
-  left, shadows cast to the bottom right, darker where walls meet the ground, its colours a little faded toward a cool
-  green. It is slightly curved (the middle magnified, the icons placed through the same lens), with fine scanlines,
-  dark corners under the glass and a faint radar sweep that lights the icons as it passes. About 85 ms to build on a PC,
-  once per level.
+  (`minimap_look.cpp`, built with the map, about 0.1 s on a PC) draws each block flat in the level's own colours: the
+  ground by kind (road, pavement, field, water: the level's average lid colour for it, livelier) and each building (roof
+  blocks joined at one level) in its roof's average, then lights it as a model: roof edges bevelled and lit from the top
+  left with an outline on their higher side, shadows cast to the bottom right, darker where walls meet the ground. The
+  screen is slightly curved (the icons placed through the same lens), with fine scanlines, a faint flicker and dark
+  corners under the glass; every 10 s a pale pulse grows from the player to the edge, as a motion tracker's, and every
+  14 s a band rolls down with the picture shifted, as an old monitor losing its sync. Moving lamps leave a short trail.
 - **View:** north up, the player's arrow (or the car's) facing as it does (a heading of 0 faces south). 22 blocks
   across on foot, more in the same ratio as the game's view widens when its camera rises with speed (the camera's
   height above the player plus 8, as `Camera::IsSpriteInView`; 7 at rest), up to 44.

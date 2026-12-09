@@ -162,13 +162,12 @@ void DrawMap(const View& v, bool styled);
 void Lens(const View& v, f32* pDx, f32* pDy);
 
 // MINIMAP SCREEN (minimap_look.cpp): its picture built from the map (with the level), its lens (0 flat), the map drawn on
-// it with the sweep, then the scanlines and glass over the icons; an icon's brightness as the sweep passes it (1 when off).
+// it with the pulse and rolling band now and then, then the scanlines, flicker and glass over the icons.
 void ReadyScreen();
 f32 ScreenLens();
 void DrawScreenMap(const View& v);
 void DrawScreenOver(const View& v);
-f32 SweepLight(const View& v, f32 x, f32 y);
-// Each step: the sweep turns.
+// Each step: the pulse, the band and the flicker go on.
 void StepScreen();
 // A lamp of that colour (r, g, b), size HUD pixels across, as the HUD's lamps; a glow added round a point, premultiplied.
 void DrawBead(const View& v, f32 x, f32 y, f32 size, const f32* pRgb, f32 alpha);
