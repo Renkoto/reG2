@@ -23,6 +23,7 @@
 #endif
 #include <math.h>
 #include <string.h>
+#include <vector>
 #endif
 
 namespace PortMinimap
@@ -73,8 +74,9 @@ f32 BlocksAcross(const Sprite* pSprite)
 }
 
 
-// A frame's see-through slits (frame J's vents) filled with its dark brown, once: the game no longer shows through.
-// Only between a row's outermost opaque texels, outside the map's hole (inset texels at 1x).
+// A frame's see-through gaps (frame J's vents and the strip beside them) filled with its dark brown, once, so the game
+// no longer shows through: texels outside the map's hole (inset texels at 1x) with the frame on both sides of them in
+// their row or in their column. Rounded corners keep their outside.
 void SealFrame(Slot slot, f32 inset)
 {
     static bool sSealed[kNumSlots];
@@ -86,25 +88,31 @@ void SealFrame(Slot slot, f32 inset)
     for (s32 s = 0; s < 2; s++)
     {
         Picture& p = sPictures[slot][s];
-        const s32 hole = static_cast<s32>(inset * (s + 1) + 0.5f);
-        for (s32 y = 0; y < p.mHeight; y++)
+        const s32 w = p.mWidth, h = p.mHeight, hole = static_cast<s32>(inset * (s + 1) + 0.5f);
+        const auto solid = [&](s32 x, s32 y) { return (p.mPixels[static_cast<size_t>(y) * w + x] >> 24) >= 128; };
+        std::vector<s32> rowFirst(h, w), rowLast(h, -1), colFirst(w, h), colLast(w, -1);
+        for (s32 y = 0; y < h; y++)
         {
-            u32* row = &p.mPixels[static_cast<size_t>(y) * p.mWidth];
-            s32 first = 0, last = p.mWidth - 1;
-            while (first < p.mWidth && (row[first] >> 24) < 128)
+            for (s32 x = 0; x < w; x++)
             {
-                first++;
-            }
-            while (last > first && (row[last] >> 24) < 128)
-            {
-                last--;
-            }
-            for (s32 x = first; x <= last; x++)
-            {
-                const bool inHole = x >= hole && x < p.mWidth - hole && y >= hole && y < p.mHeight - hole;
-                if (!inHole && (row[x] >> 24) < 128)
+                if (solid(x, y))
                 {
-                    row[x] = Rgba(0.1f, 0.07f, 0.05f, 1.0f);
+                    rowFirst[y] = rowFirst[y] < x ? rowFirst[y] : x;
+                    rowLast[y] = x;
+                    colFirst[x] = colFirst[x] < y ? colFirst[x] : y;
+                    colLast[x] = y;
+                }
+            }
+        }
+        for (s32 y = 0; y < h; y++)
+        {
+            for (s32 x = 0; x < w; x++)
+            {
+                const bool inHole = x >= hole && x < w - hole && y >= hole && y < h - hole;
+                const bool enclosed = (x > rowFirst[y] && x < rowLast[y]) || (y > colFirst[x] && y < colLast[x]);
+                if (!inHole && enclosed && !solid(x, y))
+                {
+                    p.mPixels[static_cast<size_t>(y) * w + x] = Rgba(0.1f, 0.07f, 0.05f, 1.0f);
                 }
             }
         }
@@ -615,6 +623,7 @@ void Draw()
     DrawThreats(v);
     DrawMarkers(v, ToF(pSprite->mZpos), false);
     DrawPlayer(v, pSprite, v.mCentreX, v.mCentreY);
+    DrawTurfs(v);
     DrawScreenOver(v);
     port_ClipMinimap(NULL);
     const f32 frameX = frameLeft + skin.mW / 2 * v.mUi, frameY = frameTop + skin.mH / 2 * v.mUi;
@@ -625,7 +634,6 @@ void Draw()
     SealFrame(skin.mFrame, skin.mInset);
     DrawIcon(v, skin.mFrame, frameX, frameY, Rgba(1, 1, 1, v.mAlpha));
     DrawLamps(v, skin, frameLeft, frameTop);
-    DrawTurfs(v);
     sHidesArrows = PortSettings::MinimapOnly();
 #endif
 }
