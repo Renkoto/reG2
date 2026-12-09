@@ -145,8 +145,8 @@ void DrawLamp(const View& v, const void* key, f32 wx, f32 wy, f32 x, f32 y, f32 
         const f32 nx = -dy / sqrtf(dx * dx + dy * dy), ny = dx / sqrtf(dx * dx + dy * dy);
         const f32 xyuv[24] = {px + nx * pw / 2, py + ny * pw / 2, 0, 0, px - nx * pw / 2, py - ny * pw / 2, 0, 0, qx - nx * qw / 2, qy - ny * qw / 2, 0, 0,
                               px + nx * pw / 2, py + ny * pw / 2, 0, 0, qx - nx * qw / 2, qy - ny * qw / 2, 0, 0, qx + nx * qw / 2, qy + ny * qw / 2, 0, 0};
-        const u32 near = Rgba(lit[0], lit[1], lit[2], 0.7f * alpha * t0 * t0), far = Rgba(lit[0], lit[1], lit[2], 0.7f * alpha * t1 * t1);
-        const u32 colours[6] = {near, near, far, near, far, far};
+        const u32 headColour = Rgba(lit[0], lit[1], lit[2], 0.7f * alpha * t0 * t0), tailColour = Rgba(lit[0], lit[1], lit[2], 0.7f * alpha * t1 * t1);
+        const u32 colours[6] = {headColour, headColour, tailColour, headColour, tailColour, tailColour};
         port_DrawMinimap(-1, 0, 0, NULL, 0, xyuv, colours, 6);
         px = qx, py = qy, done += len;
     }
