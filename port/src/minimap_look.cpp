@@ -70,26 +70,38 @@ std::vector<f32> Blur(const std::vector<f32>& in, s32 r)
 {
     const s32 n = kMapTexels;
     std::vector<f32> tmp(in.size()), out(in.size());
-    for (s32 pass = 0; pass < 2; pass++)
+    const auto row = [&](s32 y) { return static_cast<size_t>(y < 0 ? 0 : (y >= n ? n - 1 : y)) * n; };
+    for (s32 a = 0; a < n; a++)
     {
-        const std::vector<f32>& src = pass ? tmp : in;
-        std::vector<f32>& dst = pass ? out : tmp;
-        for (s32 a = 0; a < n; a++)
+        const f32* src = &in[static_cast<size_t>(a) * n];
+        const auto at = [&](s32 b) { return src[b < 0 ? 0 : (b >= n ? n - 1 : b)]; };
+        f32 sum = 0;
+        for (s32 b = -r; b <= r; b++)
         {
-            f32 sum = 0;
-            const auto at = [&](s32 b) {
-                b = b < 0 ? 0 : (b >= n ? n - 1 : b);
-                return pass ? src[static_cast<size_t>(b) * n + a] : src[static_cast<size_t>(a) * n + b];
-            };
-            for (s32 b = -r; b <= r; b++)
-            {
-                sum += at(b);
-            }
-            for (s32 b = 0; b < n; b++)
-            {
-                (pass ? dst[static_cast<size_t>(b) * n + a] : dst[static_cast<size_t>(a) * n + b]) = sum / (2 * r + 1);
-                sum += at(b + r + 1) - at(b - r);
-            }
+            sum += at(b);
+        }
+        for (s32 b = 0; b < n; b++)
+        {
+            tmp[static_cast<size_t>(a) * n + b] = sum / (2 * r + 1);
+            sum += at(b + r + 1) - at(b - r);
+        }
+    }
+    // Down the columns a row at a time, each column's running sum kept apart: memory read in order.
+    std::vector<f32> sums(n, 0.0f);
+    for (s32 b = -r; b <= r; b++)
+    {
+        for (s32 x = 0; x < n; x++)
+        {
+            sums[x] += tmp[row(b) + x];
+        }
+    }
+    for (s32 y = 0; y < n; y++)
+    {
+        const size_t add = row(y + r + 1), drop = row(y - r);
+        for (s32 x = 0; x < n; x++)
+        {
+            out[static_cast<size_t>(y) * n + x] = sums[x] / (2 * r + 1);
+            sums[x] += tmp[add + x] - tmp[drop + x];
         }
     }
     return out;
@@ -623,6 +635,7 @@ void ReadyGlass(Slot frame, f32 inset)
 
 void ReadyScreen()
 {
+
     static u32 sBuiltFrom; // the map's version the screen was built from, plus one
     const u32 version = sPictures[kMapSlot][0].mVersion + 1;
     ReadyArt();
