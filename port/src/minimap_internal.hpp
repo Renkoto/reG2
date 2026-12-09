@@ -139,6 +139,7 @@ struct View
     f32 mAlpha;
     bool mRound = false; // the map a disc in mHole, its edge round
     f32 mLens = 0.0f;    // how much the middle is magnified, as under a glass dome (0 flat)
+    f32 mBleed = 0.0f;   // how far past the hole the map is drawn, under the frame (screen pixels)
 };
 // For icons alone (the MAP's key and buttons): at the HUD scale ui, opaque.
 View IconView(f32 ui);

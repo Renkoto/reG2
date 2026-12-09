@@ -456,12 +456,13 @@ void DrawLensMap(const View& v, Slot slot)
     else
     {
         const s32 kCells = 16;
+        const f32 reach = half + v.mBleed;
         for (s32 j = 0; j < kCells; j++)
         {
             for (s32 i = 0; i < kCells; i++)
             {
-                const f32 x0 = -half + 2 * half * i / kCells, x1 = -half + 2 * half * (i + 1) / kCells;
-                const f32 y0 = -half + 2 * half * j / kCells, y1 = -half + 2 * half * (j + 1) / kCells;
+                const f32 x0 = -reach + 2 * reach * i / kCells, x1 = -reach + 2 * reach * (i + 1) / kCells;
+                const f32 y0 = -reach + 2 * reach * j / kCells, y1 = -reach + 2 * reach * (j + 1) / kCells;
                 const f32 q[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
                 for (s32 c : {0, 1, 2, 0, 2, 3})
                 {
@@ -476,7 +477,7 @@ void DrawLensMap(const View& v, Slot slot)
     std::vector<u32> colours(count, white);
     if (!v.mRound)
     {
-        DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0.04f, 0.06f, 0.08f, v.mAlpha));
+        DrawRect(v.mHole[0] - v.mBleed, v.mHole[1] - v.mBleed, v.mHole[2] + v.mBleed, v.mHole[3] + v.mBleed, Rgba(0.04f, 0.06f, 0.08f, v.mAlpha));
     }
     DrawPicture(slot, 0, xyuv.data(), colours.data(), count);
 }
@@ -599,7 +600,8 @@ void DrawScreenMap(const View& v)
             shifted.mCentreX += kRollShift * v.mUi;
             port_ClipMinimap(band);
             DrawLensMap(shifted, kScreenSlot);
-            port_ClipMinimap(v.mHole);
+            const f32 clip[4] = {v.mHole[0] - v.mBleed, v.mHole[1] - v.mBleed, v.mHole[2] + v.mBleed, v.mHole[3] + v.mBleed};
+            port_ClipMinimap(clip);
         }
     }
     DrawPulse(v);
