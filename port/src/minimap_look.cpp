@@ -1,5 +1,5 @@
-// MINIMAP VIEW's drawn map: each block flat in the level's colours, lit as a model; with the scanner skin on an old
-// monitor, slightly curved, with fine scanlines, a faint flicker, dark corners under the glass, now and then a radar
+// The minimap's map drawn from the level: each block flat in the level's colours, lit as a model; in the SCANNER skin on an
+// old monitor, slightly curved, with fine scanlines, a faint flicker, dark corners under the glass, now and then a radar
 // pulse from the player and a band rolling down the screen. Also the icons' lamps and glows.
 #include "minimap_internal.hpp"
 #if defined(GTA2_PORT_SDL)
@@ -28,10 +28,10 @@ const f32 kRollShift = 1.5f;
 const f32 kFlicker = 0.02f;
 const f32 kScreenLens = 0.15f;
 
-// The old monitor's effects: the drawn map in the scanner skin.
+// The old monitor's effects: in the scanner skin.
 bool Monitor()
 {
-    return PortSettings::MinimapDrawn() && PortSettings::MinimapSkin() == 0;
+    return PortSettings::MinimapSkin() == 0;
 }
 
 f32 sPulseTime;       // seconds into the pulse's period
@@ -537,7 +537,7 @@ void ReadyScreen()
     static u32 sBuiltFrom; // the map's version the screen was built from, plus one
     const u32 version = sPictures[kMapSlot][0].mVersion + 1;
     ReadyArt();
-    if (PortSettings::MinimapDrawn() && sBuiltFrom != version && !sPictures[kMapSlot][0].mPixels.empty())
+    if (sBuiltFrom != version && !sPictures[kMapSlot][0].mPixels.empty())
     {
         sBuiltFrom = version;
         BuildScreen();
@@ -582,11 +582,6 @@ void StepScreen()
 
 void DrawScreenMap(const View& v)
 {
-    if (!PortSettings::MinimapDrawn())
-    {
-        DrawMap(v, false);
-        return;
-    }
     ReadyScreen();
     DrawLensMap(v, kScreenSlot);
     if (!Monitor())

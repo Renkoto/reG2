@@ -65,16 +65,16 @@ const Id kGraphicsSettings[] = {kPreset,
 // there is no OpenAL for 3D sound.
 #if defined(__EMSCRIPTEN__)
 const Id kDisplaySettings[] = {kScreenGroup, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea,
-                               kMinimap, kMinimapSkin, kMinimapView, kMinimapOnly};
+                               kMinimap, kMinimapSkin, kMinimapOnly};
 #elif defined(__ANDROID__)
 // Android: always full screen at the display's mode, and no OpenAL for 3D sound.
 const Id kDisplaySettings[] = {kScreenGroup, kVsync, kFrameLimit, kShowFps, kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera,
-                               kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin, kMinimapView, kMinimapOnly,
+                               kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin, kMinimapOnly,
                                kTouchGroup, kTouchControls, kTouchSize, kTouchOpacity};
 #else
 const Id kDisplaySettings[] = {kScreenGroup, kFullScreen, kDisplayMode, kVsync, kFrameLimit, kShowFps,
                                kViewGroup, kBrightness, kZoom, kCarZoom, kCarCamera, kHudGroup, kHudScale, kSafeArea, kMinimap, kMinimapSkin,
-                               kMinimapView, kMinimapOnly};
+                               kMinimapOnly};
 #endif
 #else
 const Id kGraphicsSettings[] = {kHeadlights, kLightEffects};
@@ -95,7 +95,7 @@ namespace
 const wchar_t* const kNames[kCount] = {L"SOUND EFFECTS", L"MUSIC", L"3D SOUND", L"TEXT SPEED", L"LANGUAGE",
                                        L"FULL SCREEN", L"BRIGHTNESS", L"LIGHTING", L"EXPLODING SCORES", L"FRAME LIMIT",
                                        L"TRUE COLOUR", L"BLOOM", L"PIXEL LIGHTING", L"CAR HEADLIGHTS",
-                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"MINIMAP VIEW", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY"};
+                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY"};
 const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD", L"TOUCH SCREEN"};
 
 struct Language
@@ -116,7 +116,6 @@ const s32 kNumTextureFilters = sizeof(kTextureFilters) / sizeof(kTextureFilters[
 // In the order of PortMinimap's kSkins (minimap.cpp).
 const wchar_t* const kMinimapSkins[] = {L"SCANNER", L"RADAR"};
 const s32 kNumMinimapSkins = sizeof(kMinimapSkins) / sizeof(kMinimapSkins[0]);
-const wchar_t* const kMinimapViews[] = {L"OLD MONITOR", L"FLAT"};
 // In the order of PortCarCameraMode.
 const wchar_t* const kCarCameras[] = {L"ORIGINAL", L"CENTRED", L"LOCKED"};
 const s32 kNumCarCameras = sizeof(kCarCameras) / sizeof(kCarCameras[0]);
@@ -490,18 +489,6 @@ const Translation kTranslations[] = {
     {L"MINIMAP STYLE", NULL, {L"STYLE MINI-CARTE", L"MINIKARTEN-STIL", L"STILE MINIMAPPA", L"ESTILO MINIMAPA"}},
     {L"SCANNER", NULL, {L"SCANNER", L"SCANNER", L"SCANNER", L"ESCÁNER"}},
     {L"RADAR", NULL, {L"RADAR", L"RADAR", L"RADAR", L"RADAR"}},
-    {L"MINIMAP VIEW", NULL, {L"VUE MINI-CARTE", L"MINIKARTEN-ANSICHT", L"VISTA MINIMAPPA", L"VISTA MINIMAPA"}},
-    {L"DRAWN", NULL, {L"DESSINÉE", L"GEZEICHNET", L"DISEGNATA", L"DIBUJADA"}},
-    {L"ORIGINAL", NULL, {L"ORIGINALE", L"ORIGINAL", L"ORIGINALE", L"ORIGINAL"}},
-    {L"THE MAP DRAWN IN THE LEVEL'S COLOURS, ON AN OLD MONITOR", NULL,
-     {L"LA CARTE DESSINÉE AUX COULEURS DU NIVEAU, SUR UN VIEIL ÉCRAN", L"DIE KARTE IN DEN FARBEN DES LEVELS, AUF EINEM ALTEN MONITOR",
-      L"LA MAPPA DISEGNATA NEI COLORI DEL LIVELLO, SU UN VECCHIO MONITOR", L"EL MAPA DIBUJADO CON LOS COLORES DEL NIVEL, EN UN MONITOR ANTIGUO"}},
-    {L"THE MAP DRAWN IN THE LEVEL'S COLOURS", NULL,
-     {L"LA CARTE DESSINÉE AUX COULEURS DU NIVEAU", L"DIE KARTE IN DEN FARBEN DES LEVELS", L"LA MAPPA DISEGNATA NEI COLORI DEL LIVELLO",
-      L"EL MAPA DIBUJADO CON LOS COLORES DEL NIVEL"}},
-    {L"THE MAP FROM THE ROOFS' TEXTURES", NULL,
-     {L"LA CARTE TIRÉE DES TEXTURES DES TOITS", L"DIE KARTE AUS DEN TEXTUREN DER DÄCHER", L"LA MAPPA DALLE TEXTURE DEI TETTI",
-      L"EL MAPA A PARTIR DE LAS TEXTURAS DE LOS TEJADOS"}},
     {L"A POLICE SCANNER IN THE STYLE OF THE HUD", NULL,
      {L"UN SCANNER DE POLICE DANS LE STYLE DU HUD", L"EIN POLIZEISCANNER IM STIL DES HUD",
       L"UNO SCANNER DELLA POLIZIA NELLO STILE DELL'HUD", L"UN ESCÁNER POLICIAL CON EL ESTILO DEL HUD"}},
@@ -674,8 +661,6 @@ const char* ScreenName(Id id)
             return "port_minimap_only";
         case kMinimapSkin:
             return "port_minimap_skin";
-        case kMinimapView:
-            return "port_minimap_view";
         case kCarCamera:
             return "port_car_camera";
         case kCarZoom:
@@ -1133,7 +1118,7 @@ Id Requirement(Id id)
     {
         return kLighting;
     }
-    if (id == kMinimapOnly || id == kMinimapSkin || id == kMinimapView)
+    if (id == kMinimapOnly || id == kMinimapSkin)
     {
         return kMinimap;
     }
@@ -1225,11 +1210,6 @@ s32 MinimapSkin()
     return Clamp(Screen(kMinimapSkin), 0, kNumMinimapSkins - 1);
 }
 
-bool MinimapDrawn()
-{
-    return Screen(kMinimapView) == 0;
-}
-
 bool Retry()
 {
     return Screen(kRetry) != 0;
@@ -1311,10 +1291,6 @@ const wchar_t* Help(Id id)
                               : L"THE GAME'S ARROWS AS ALWAYS, WITH THE MINIMAP";
         case kMinimapSkin:
             return MinimapSkin() ? L"A PLAIN ROUND RADAR, AS IN GTA3" : L"A POLICE SCANNER IN THE STYLE OF THE HUD";
-        case kMinimapView:
-            return !MinimapDrawn() ? L"THE MAP FROM THE ROOFS' TEXTURES"
-                   : MinimapSkin()  ? L"THE MAP DRAWN IN THE LEVEL'S COLOURS"
-                                    : L"THE MAP DRAWN IN THE LEVEL'S COLOURS, ON AN OLD MONITOR";
         case kCarZoom:
             return L"IN A CAR, CAMERA ZOOM PLUS THESE STEPS: BELOW 0 SEES FURTHER";
         case kCarCamera:
@@ -1564,9 +1540,6 @@ void Value(Id id, wchar_t* pOut)
             break;
         case kMinimapSkin:
             wcscpy(pOut, Translate(kMinimapSkins[MinimapSkin()]));
-            break;
-        case kMinimapView:
-            wcscpy(pOut, Translate(kMinimapViews[MinimapDrawn() ? 0 : 1]));
             break;
         case kTouchControls:
             wcscpy(pOut, Translate(kTouchModes[TouchControls()]));
@@ -1841,9 +1814,6 @@ void Change(Id id, s32 delta)
             break;
         case kMinimapSkin:
             gRegistry.Set_Screen_Setting(ScreenName(id), Wrap(MinimapSkin() + delta, kNumMinimapSkins));
-            break;
-        case kMinimapView:
-            gRegistry.Set_Screen_Setting(ScreenName(id), MinimapDrawn() ? 1 : 0);
             break;
         case kSafeArea:
             sSafeArea = Clamp(SafeAreaPercent() + delta, 0, kMaxSafeArea);

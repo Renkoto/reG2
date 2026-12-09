@@ -42,7 +42,7 @@ enum Slot
     kZoomInSlot,        // the MAP's buttons
     kZoomOutSlot,
     kButtonSlot, // blank, the player's arrow drawn on it
-    // MINIMAP VIEW's drawn map, the scanner's old monitor glass and the icons' lamps (minimap_look.cpp), drawn in code.
+    // The minimap's drawn map, the scanner's old monitor glass and the icons' lamps (minimap_look.cpp), drawn in code.
     kScreenSlot, // the drawn map
     kGlassSlot,
     kHaloSlot,      // a soft round glow, white, to tint
@@ -160,7 +160,7 @@ void DrawMap(const View& v, bool styled);
 // A point dx, dy from the map's middle (screen pixels, flat) where the view's lens shows it.
 void Lens(const View& v, f32* pDx, f32* pDy);
 
-// MINIMAP VIEW (minimap_look.cpp): the drawn map built from the map (with the level), the lens (0 flat), the map drawn,
+// The minimap's map (minimap_look.cpp): drawn from the map (with the level), the lens (0 flat), the map drawn,
 // with the scanner skin the pulse and rolling band now and then, then over the icons its scanlines, flicker and glass.
 void ReadyScreen();
 f32 ScreenLens();

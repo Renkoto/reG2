@@ -2,7 +2,7 @@
 // (port/docs/minimap), built from the level's blocks and lid tiles, so any level has one. On it the church, the garages,
 // the cranes and the train stations, the gangs' phones while off a job, the job's targets above or below the player, the
 // peds and gangs out to get the player and the law, and each gang's icon on the frame toward its information phone; the
-// map drawn in the level's colours (on an old monitor in the scanner) or the original (MINIMAP VIEW). The pause menu's MAP (M) shows the whole city.
+// map drawn in the level's colours, on an old monitor in the scanner. The pause menu's MAP (M) shows the whole city.
 #pragma once
 
 #include "types.hpp"
