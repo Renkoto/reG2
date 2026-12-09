@@ -283,26 +283,62 @@ void BuildScreen()
 }
 
 // Glass over the map, in the HUD's manner: a soft highlight to the top left with a bright spot, a dark rim inside the
-// frame deeper at the bottom right, and a thin glint along that edge. round: in a disc.
-void BuildGlass(Slot slot, bool round, f32 rim)
+// frame deeper at the bottom right, and a thin glint along that edge. Shaped by the frame's own opening (frame, its hole
+// inset texels in at 1x): each texel's distance to the frame, rounded corners and all.
+void BuildGlass(Slot frame, f32 inset, f32 rim)
 {
     for (s32 s = 0; s < 2; s++)
     {
-        Picture& p = sPictures[slot][s];
-        const s32 size = kGlassSize * (s + 1);
+        const Picture& f = sPictures[frame][s];
+        Picture& p = sPictures[kGlassSlot][s];
+        const s32 w = f.mWidth, h = f.mHeight, hole = static_cast<s32>(inset * (s + 1) + 0.5f);
+        const s32 size = w - 2 * hole;
+        if (size <= 0 || h != w)
+        {
+            continue;
+        }
+        // Distance to the frame's opaque texels, in texels (a chamfer transform, two passes).
+        std::vector<f32> dist(static_cast<size_t>(w) * h);
+        for (s32 i = 0; i < w * h; i++)
+        {
+            dist[i] = (f.mPixels[i] >> 24) >= 128 ? 0.0f : 1e6f;
+        }
+        const f32 kDiagonal = 1.41421f;
+        const auto relax = [&](s32 x, s32 y, s32 dx, s32 dy, f32 cost) {
+            const s32 nx = x + dx, ny = y + dy;
+            if (nx >= 0 && ny >= 0 && nx < w && ny < h)
+            {
+                f32& d = dist[static_cast<size_t>(y) * w + x];
+                d = fminf(d, dist[static_cast<size_t>(ny) * w + nx] + cost);
+            }
+        };
+        for (s32 y = 0; y < h; y++)
+        {
+            for (s32 x = 0; x < w; x++)
+            {
+                relax(x, y, -1, 0, 1.0f), relax(x, y, 0, -1, 1.0f), relax(x, y, -1, -1, kDiagonal), relax(x, y, 1, -1, kDiagonal);
+            }
+        }
+        for (s32 y = h - 1; y >= 0; y--)
+        {
+            for (s32 x = w - 1; x >= 0; x--)
+            {
+                relax(x, y, 1, 0, 1.0f), relax(x, y, 0, 1, 1.0f), relax(x, y, 1, 1, kDiagonal), relax(x, y, -1, 1, kDiagonal);
+            }
+        }
         p.mWidth = p.mHeight = size;
-        p.mPixels.resize(static_cast<size_t>(size) * size);
+        p.mPixels.assign(static_cast<size_t>(size) * size, 0);
         for (s32 y = 0; y < size; y++)
         {
             for (s32 x = 0; x < size; x++)
             {
-                const f32 u = (x + 0.5f) / size * 2.0f - 1.0f, v = (y + 0.5f) / size * 2.0f - 1.0f;
-                const f32 edge = round ? 1.0f - sqrtf(u * u + v * v) : 1.0f - fmaxf(fabsf(u), fabsf(v));
-                if (edge < -0.02f)
+                const f32 d = dist[static_cast<size_t>(y + hole) * w + x + hole];
+                if (d <= 0.0f)
                 {
-                    p.mPixels[static_cast<size_t>(y) * size + x] = 0;
                     continue;
                 }
+                const f32 u = (x + 0.5f) / size * 2.0f - 1.0f, v = (y + 0.5f) / size * 2.0f - 1.0f;
+                const f32 edge = (d - 0.5f) / (size / 2.0f);
                 // The highlight: a tilted ellipse toward the top left, and a small spot in it.
                 const f32 a = -0.6f, cu = u + 0.32f, cv = v + 0.42f;
                 const f32 eu = (cu * cosf(a) - cv * sinf(a)) / 0.78f, ev = (cu * sinf(a) + cv * cosf(a)) / 0.36f;
@@ -407,7 +443,6 @@ void ReadyArt()
     {
         BuildHalo();
         BuildBead();
-        BuildGlass(kGlassSlot, false, 0.7f);
     }
 }
 
@@ -532,6 +567,16 @@ void DrawScanlines(const View& v, f32 strength)
     }
 }
 } // namespace
+
+void ReadyGlass(Slot frame, f32 inset)
+{
+    static Slot sFrame = kNumSlots;
+    if (sFrame != frame)
+    {
+        sFrame = frame;
+        BuildGlass(frame, inset, 0.7f);
+    }
+}
 
 void ReadyScreen()
 {

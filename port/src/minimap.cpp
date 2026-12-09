@@ -619,6 +619,10 @@ void Draw()
     v.mAlpha = !top && gHud_2B00->mBrief.mCurrBriefs && frameLeft + skin.mW * v.mUi > briefLeft ? 0.3f : 1.0f;
 
     v.mLens = ScreenLens();
+    if (!skin.mRound)
+    {
+        ReadyGlass(skin.mFrame, skin.mInset);
+    }
     // The map a little past the hole, under the frame: no gap where the frame's edge falls between pixels.
     v.mBleed = v.mRound ? 0.0f : v.mUi;
     const f32 clip[4] = {v.mHole[0] - v.mBleed, v.mHole[1] - v.mBleed, v.mHole[2] + v.mBleed, v.mHole[3] + v.mBleed};

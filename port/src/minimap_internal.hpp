@@ -164,6 +164,8 @@ void Lens(const View& v, f32* pDx, f32* pDy);
 // The minimap's map (minimap_look.cpp): drawn from the map (with the level), the lens (0 flat), the map drawn,
 // with the scanner skin the pulse and rolling band now and then, then over the icons its scanlines, flicker and glass.
 void ReadyScreen();
+// The old monitor's glass shaped by that frame's opening (its hole inset HUD pixels in), built once for it.
+void ReadyGlass(Slot frame, f32 inset);
 f32 ScreenLens();
 void DrawScreenMap(const View& v);
 void DrawScreenOver(const View& v);
