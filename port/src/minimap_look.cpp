@@ -175,8 +175,8 @@ std::vector<f32> FlatColours()
         }
         sum[ground[b]][3] += 1;
     }
-    // The level's types don't always match its paint (Residential's car parks and rail tracks are fields): each ground
-    // block takes the kind whose colour is nearest its own, the kinds' colours settling over a few rounds.
+    // Levels also mark car parks and rail tracks as fields (Residential): a field block takes the kind whose colour is
+    // nearest its own, the kinds' colours settling over a few rounds. Roads keep theirs, markings and all.
     const f32 kRetype = 0.55f;
     for (s32 round = 0; round < 4; round++)
     {
@@ -190,7 +190,7 @@ std::vector<f32> FlatColours()
         }
         for (s32 b = 0; b < kMapBlocks * kMapBlocks; b++)
         {
-            if (ground[b] == kSea || ground[b] == kRoof)
+            if (ground[b] != kField)
             {
                 continue;
             }
@@ -381,18 +381,20 @@ void BuildGlass(Slot frame, f32 inset, f32 rim)
                 relax(x, y, 1, 0, 1.0f), relax(x, y, 0, 1, 1.0f), relax(x, y, 1, 1, kDiagonal), relax(x, y, -1, 1, kDiagonal);
             }
         }
-        p.mWidth = p.mHeight = size;
-        p.mPixels.assign(static_cast<size_t>(size) * size, 0);
-        for (s32 y = 0; y < size; y++)
+        // One HUD pixel more each side, as the map bleeds under the frame (View::mBleed).
+        const s32 margin = s + 1, outer = size + 2 * margin;
+        p.mWidth = p.mHeight = outer;
+        p.mPixels.assign(static_cast<size_t>(outer) * outer, 0);
+        for (s32 y = 0; y < outer; y++)
         {
-            for (s32 x = 0; x < size; x++)
+            for (s32 x = 0; x < outer; x++)
             {
-                const f32 d = dist[static_cast<size_t>(y + hole) * w + x + hole];
+                const f32 d = dist[static_cast<size_t>(y + hole - margin) * w + x + hole - margin];
                 if (d <= 0.0f)
                 {
                     continue;
                 }
-                const f32 u = (x + 0.5f) / size * 2.0f - 1.0f, v = (y + 0.5f) / size * 2.0f - 1.0f;
+                const f32 u = (x - margin + 0.5f) / size * 2.0f - 1.0f, v = (y - margin + 0.5f) / size * 2.0f - 1.0f;
                 const f32 edge = (d - 0.5f) / (size / 2.0f);
                 // The highlight: a tilted ellipse toward the top left, and a small spot in it.
                 const f32 a = -0.6f, cu = u + 0.32f, cv = v + 0.42f;
@@ -407,7 +409,7 @@ void BuildGlass(Slot frame, f32 inset, f32 rim)
                 const f32 dark = Clamp01(depth) * (1.0f - white);
                 const f32 alpha = Clamp01(white + dark);
                 const f32 grey = alpha > 0.0f ? white / alpha : 0.0f;
-                p.mPixels[static_cast<size_t>(y) * size + x] = Rgba(grey, grey, grey * 0.97f, alpha);
+                p.mPixels[static_cast<size_t>(y) * outer + x] = Rgba(grey, grey, grey * 0.97f, alpha);
             }
         }
         p.mVersion++;
@@ -708,12 +710,15 @@ void DrawScreenMap(const View& v)
     DrawPulse(v);
 }
 
-void DrawScreenOver(const View& v)
+void DrawScreenOver(const View& screen)
 {
     if (!Monitor())
     {
         return;
     }
+    // Over the map's bleed too, so no strip of it shows untouched where the frame's edge falls between pixels.
+    View v = screen;
+    v.mHole[0] -= v.mBleed, v.mHole[1] -= v.mBleed, v.mHole[2] += v.mBleed, v.mHole[3] += v.mBleed;
     DrawScanlines(v, 0.16f);
     DrawRect(v.mHole[0], v.mHole[1], v.mHole[2], v.mHole[3], Rgba(0, 0, 0, sFlicker * v.mAlpha));
     if (sRollTime < kRollSeconds)
