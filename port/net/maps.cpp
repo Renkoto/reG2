@@ -156,11 +156,11 @@ bool net::Playable(const std::string& name, const std::string& gmp, const char* 
     std::vector<uint8_t> data;
     if (f)
     {
-        uint8_t buffer[1 << 16];
+        std::vector<uint8_t> buffer(1 << 16);
         size_t n;
-        while ((n = fread(buffer, 1, sizeof(buffer), f)) > 0)
+        while ((n = fread(buffer.data(), 1, buffer.size(), f)) > 0)
         {
-            data.insert(data.end(), buffer, buffer + n);
+            data.insert(data.end(), buffer.begin(), buffer.begin() + n);
         }
         fclose(f);
     }

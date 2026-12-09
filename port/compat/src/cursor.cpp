@@ -51,10 +51,10 @@ bool LoadUserSprite(const char* path, int user, Image* pOut)
         return false;
     }
     std::vector<Uint8> data;
-    Uint8 buffer[65536];
-    for (size_t n; (n = fread(buffer, 1, sizeof(buffer), f)) > 0;)
+    std::vector<Uint8> buffer(65536);
+    for (size_t n; (n = fread(buffer.data(), 1, buffer.size(), f)) > 0;)
     {
-        data.insert(data.end(), buffer, buffer + n);
+        data.insert(data.end(), buffer.begin(), buffer.begin() + n);
     }
     fclose(f);
     if (data.size() < 6 || memcmp(data.data(), "GBST", 4) != 0)
