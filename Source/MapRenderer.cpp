@@ -2,8 +2,9 @@
 #include "Camera.hpp"
 #if defined(GTA2_PORT)
 // Port: frames between logic steps, the port's lights (headlights, light effects), the day and night cycle,
-// ambient occlusion and FIRE SMOKE.
+// ambient occlusion, FIRE SMOKE and GUN EFFECTS.
 #include "../port/src/fire_smoke.hpp"
+#include "../port/src/gun_fx.hpp"
 #include "../port/src/frame_loop.hpp"
 #include "../port/src/lights.hpp"
 #include "../port/src/day_night.hpp"
@@ -3609,6 +3610,10 @@ void MapRenderer::Draw()
     {
         if (zLayer != 0)
         {
+#if defined(GTA2_PORT)
+            // Port: GUN EFFECTS' casings on the ground, under the sprites at this height.
+            PortGunFx::DrawGround(zLayer);
+#endif
             gSpriteRenderer->Draw(zLayer); // draw all sprites at zLayer
 #if defined(GTA2_PORT)
             // Port: FIRE SMOKE at this height, with the sprites, so that the blocks drawn next hide it as they do them.

@@ -203,6 +203,8 @@ On GRAPHICS, AMBIENT OCCLUSION (`gl_ambient_occlusion`, on in ENHANCED) softly s
 walls, worked out from the map's blocks, in every LIGHTING mode.
 FIRE EFFECTS (`gl_fire_effects`, on in ENHANCED) adds heat haze over the flames and a plume of smoke, drawn from the
 game's own smoke frames and lit by the fires, with a few embers, over burning cars, wrecks and fires.
+GUN EFFECTS (`port_gun_effects`, on in ENHANCED) adds two effects the original design document planned but the game
+never had: guns throw out spent casings, a few brass pixels, and a machine gun smokes after about 30 shots in a row.
 TEXTURE FILTERING (`gl_texture_filter`) is BILINEAR as the original, ANISOTROPIC (mipmaps, on in ENHANCED),
 PIXELATED: the game's textures drawn as sharp squares of texels, the menus left smooth, or SHARP BILINEAR: the same squares with their edges blended over one screen pixel, so they keep an even size as the camera moves.
 Their settings are grouped under small titles, and the less common ones say under the page what they

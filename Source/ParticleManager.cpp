@@ -16,6 +16,7 @@
 // Port: TWIN STICK shot leads.
 #include "../port/src/twin_stick.hpp"
 #include "../port/src/rand/particle.hpp" // particles on a stream of their own in a network game (port/docs/netcode.md)
+#include "../port/src/gun_fx.hpp"
 #endif
 
 // Forward declarations: the functions below are in address order
@@ -178,6 +179,10 @@ void ParticleManager::GunMuzzelFlash(Sprite* pSprite)
     Fix16_Point point_velocity;
     Fix16 dx;
     Fix16 dy;
+#if defined(GTA2_PORT)
+    // Port: GUN EFFECTS, the smoke and casings the design document planned, drawn by the port, outside the simulation.
+    PortGunFx::Shot(pSprite);
+#endif
     if (!bSkip_particles)
     {
         if (pSprite->mSpriteTypeEnum == sprite_types_enum::car_2)
