@@ -15,6 +15,7 @@
 #include "settings.hpp"
 #include "sprite.hpp"
 #include <math.h>
+#include <string.h>
 
 namespace PortCarBlood
 {
@@ -61,6 +62,18 @@ const u32 kAlpha = 0xA0; // drawn as a translucent sprite (Sprite::ComputeDrawFl
 const s32 kMaxDrops = 64;
 const s32 kMaxCars = 32; // past them the car hit the longest ago is cleaned
 const f64 kSamePed = 1.0; // seconds: the same ped hit again by the same car (or a network client's resimulated tick)
+// A hit that leaves blood: hard enough to kill outright (Char::HandleCarImpact), a player from 0.3, any other ped from
+// 0.2; a slower one, even one the game kills by, leaves none, nor the ped's pool any track.
+const s32 kHard = 0xCCC, kHardOnPlayer = 0x1333;
+const s32 kMaxStruck = 16;
+const f64 kStruckSeconds = 5.0; // from the hit to the ped's death and pool
+
+struct Struck
+{
+    u32 mPed;
+    f64 mTime;
+    bool mHard;
+};
 
 struct Splat
 {
@@ -88,6 +101,8 @@ struct Bloody
 };
 
 Bloody sCars[kMaxCars];
+Struck sStruck[kMaxStruck];
+s32 sNextStruck;
 
 const sprite_index* SpriteIndex(s32 type, s16 idx)
 {
@@ -173,11 +188,10 @@ bool Place(const sprite_index* pCar, s32 hitX, s32 hitY, Splat* pSplat)
 
 // Tyres through a pool of blood (a dead ped's, ParticleManager::SpawnBlood, as long as the game shows it) leave a short
 // red track: the game's own medium red skid (the skid objects of a surface 1 no surface has), laid end to end, its frames
-// from solid to a few drops as the tyre runs dry.
+// from the second (a tyre carries little blood) to a few drops as it runs dry.
 const s32 kRedSkid = objects::medium_red_skid_121;
 const s32 kMaxPools = 32;
 const f64 kPoolSeconds = 800 / 30.0; // its particle's 800 ticks
-const f32 kPoolRadius = 0.2f; // blocks, a wheel this near its centre is in it
 const f32 kTrack = 0.75f; // blocks of track a wheel leaves
 const f32 kMark = 0.25f; // the skid's length, 16 texels
 const s32 kMaxMarks = 256;
@@ -194,7 +208,7 @@ struct BloodPool
 struct Mark
 {
     f32 mX, mY, mZ, mAngle; // its middle, and its length's angle on the ground
-    s32 mFrame; // 0 fresh to 3 drops
+    s32 mFrame; // 1 fresh to 3 drops
     f64 mBorn;
 };
 
@@ -204,6 +218,8 @@ struct Tyres
     s16 mInstanceId;
     f32 mX[4], mY[4]; // each wheel at its last mark
     f32 mLeft[4]; // blocks of track it still has
+    f32 mWasX[4], mWasY[4]; // each wheel when last drawn
+    f64 mSeen;
 };
 
 BloodPool sPools[kMaxPools];
@@ -230,11 +246,29 @@ void Wheels(const Car* pCar, const Sprite* pSprite, f32* pX, f32* pY)
     }
 }
 
-// The car's wheels through any pool start a track, and those with track left lay a mark every kMark blocks.
+// A red pixel of the pool as the game shows it at that age (Particle_4C::UpdateStaticAnim_state_39: a frame every 4
+// ticks up to the 6th, unturned, centred on it).
+bool InPool(const BloodPool& p, f64 age, f32 x, f32 y)
+{
+    const s32 frame = static_cast<s32>(age * 30.0 / 4.0) < 5 ? static_cast<s32>(age * 30.0 / 4.0) : 5;
+    const sprite_index* pIndex =
+        SpriteIndex(sprite_types_enum::code_obj2_8, static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + 191 + frame));
+    const s32 tx = static_cast<s32>(floorf((x - p.mX) * 64.0f + pIndex->mWidth / 2.0f));
+    const s32 ty = static_cast<s32>(floorf((y - p.mY) * 64.0f + pIndex->mHeight / 2.0f));
+    return tx >= 0 && tx < pIndex->mWidth && ty >= 0 && ty < pIndex->mHeight && pIndex->mpData[ty * 256 + tx] != 0;
+}
+
+// The car's wheels that rolled over a pool since the last frame start a track, and those with track left lay a mark
+// every kMark blocks.
 void LayTracks(const Car* pCar, const Sprite* pSprite)
 {
     const f64 now = PortFrameLoop::WorldSeconds();
     const f32 cx = pSprite->mXy.x.ToFloat(), cy = pSprite->mXy.y.ToFloat();
+    bool nearPool = false;
+    for (s32 i = 0; i < kMaxPools && !nearPool; i++)
+    {
+        nearPool = now - sPools[i].mBorn < kPoolSeconds && fabsf(sPools[i].mX - cx) < 2.0f && fabsf(sPools[i].mY - cy) < 2.0f;
+    }
     Tyres* pT = NULL;
     for (s32 i = 0; i < kMaxTyres && !pT; i++)
     {
@@ -243,58 +277,68 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
             pT = &sTyres[i];
         }
     }
-    bool nearPool = false;
-    for (s32 i = 0; i < kMaxPools && !nearPool; i++)
-    {
-        nearPool = now - sPools[i].mBorn < kPoolSeconds && fabsf(sPools[i].mX - cx) < 2.0f && fabsf(sPools[i].mY - cy) < 2.0f;
-    }
-    if (!pT && !nearPool)
-    {
-        return;
-    }
     f32 wx[4], wy[4];
-    Wheels(pCar, pSprite, wx, wy);
-    for (s32 w = 0; w < 4; w++)
+    if (!pT && nearPool)
     {
-        for (s32 i = 0; i < kMaxPools && nearPool; i++)
+        // A free one, or one whose tracks are dry
+        for (s32 k = 0; k < kMaxTyres && !pT; k++)
         {
-            const f32 dx = wx[w] - sPools[i].mX, dy = wy[w] - sPools[i].mY;
-            if (now - sPools[i].mBorn < kPoolSeconds && dx * dx + dy * dy < kPoolRadius * kPoolRadius)
+            const Tyres& t = sTyres[k];
+            if (!t.mpCar || t.mLeft[0] + t.mLeft[1] + t.mLeft[2] + t.mLeft[3] <= 0.0f)
             {
-                if (!pT)
-                {
-                    // A free one, or the one whose tracks are dry
-                    for (s32 k = 0; k < kMaxTyres && !pT; k++)
-                    {
-                        const Tyres& t = sTyres[k];
-                        if (!t.mpCar || t.mLeft[0] + t.mLeft[1] + t.mLeft[2] + t.mLeft[3] <= 0.0f)
-                        {
-                            pT = &sTyres[k];
-                        }
-                    }
-                    if (!pT)
-                    {
-                        return;
-                    }
-                    pT->mpCar = pCar;
-                    pT->mInstanceId = pSprite->mInstanceId;
-                    for (s32 k = 0; k < 4; k++)
-                    {
-                        pT->mLeft[k] = 0.0f;
-                    }
-                }
-                if (pT->mLeft[w] <= 0.0f)
-                {
-                    pT->mX[w] = wx[w];
-                    pT->mY[w] = wy[w];
-                }
-                pT->mLeft[w] = kTrack;
+                pT = &sTyres[k];
+            }
+        }
+        if (pT)
+        {
+            pT->mpCar = pCar;
+            pT->mInstanceId = pSprite->mInstanceId;
+            pT->mSeen = 0.0;
+            for (s32 k = 0; k < 4; k++)
+            {
+                pT->mLeft[k] = 0.0f;
             }
         }
     }
     if (!pT)
     {
         return;
+    }
+    Wheels(pCar, pSprite, wx, wy);
+    if (now - pT->mSeen > 0.2)
+    {
+        memcpy(pT->mWasX, wx, sizeof(wx));
+        memcpy(pT->mWasY, wy, sizeof(wy));
+    }
+    pT->mSeen = now;
+    for (s32 w = 0; w < 4 && nearPool; w++)
+    {
+        // Along its way since the last frame, a texel at a time: a fast wheel doesn't jump over a pool.
+        const f32 dx = wx[w] - pT->mWasX[w], dy = wy[w] - pT->mWasY[w];
+        const s32 steps = fabsf(dx) + fabsf(dy) < 1.0f ? static_cast<s32>((fabsf(dx) + fabsf(dy)) * 64.0f) + 1 : 1;
+        bool wet = false;
+        for (s32 i = 0; i < kMaxPools && !wet; i++)
+        {
+            const f64 age = now - sPools[i].mBorn;
+            for (s32 k = 1; k <= steps && !wet && age < kPoolSeconds; k++)
+            {
+                wet = InPool(sPools[i], age, wx[w] - dx * (steps - k) / steps, wy[w] - dy * (steps - k) / steps);
+            }
+        }
+        if (wet)
+        {
+            if (pT->mLeft[w] <= 0.0f)
+            {
+                pT->mX[w] = wx[w];
+                pT->mY[w] = wy[w];
+            }
+            pT->mLeft[w] = kTrack;
+        }
+    }
+    for (s32 w = 0; w < 4; w++)
+    {
+        pT->mWasX[w] = wx[w];
+        pT->mWasY[w] = wy[w];
     }
     const f32 z = pSprite->mZpos.ToFloat();
     for (s32 w = 0; w < 4; w++)
@@ -319,7 +363,7 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
             m.mY = y + dy / len * kMark * 0.5f;
             m.mZ = z;
             m.mAngle = atan2f(dy, dx);
-            m.mFrame = static_cast<s32>((kTrack - pT->mLeft[w]) * 4 / kTrack);
+            m.mFrame = 1 + static_cast<s32>((kTrack - pT->mLeft[w]) * 3 / kTrack);
             m.mBorn = now;
             pT->mLeft[w] -= kMark;
             x += dx / len * kMark;
@@ -328,6 +372,20 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
         pT->mX[w] = x;
         pT->mY[w] = y;
     }
+}
+
+// The ped's last hits by a car, if any lately.
+Struck* FindStruck(const Ped* pPed)
+{
+    for (s32 i = 0; i < kMaxStruck; i++)
+    {
+        const f64 age = PortFrameLoop::WorldSeconds() - sStruck[i].mTime;
+        if (sStruck[i].mPed == pPed->mId && sStruck[i].mTime > 0.0 && age >= 0.0 && age < kStruckSeconds)
+        {
+            return &sStruck[i];
+        }
+    }
+    return NULL;
 }
 
 u32 Hash(u32 a, u32 b)
@@ -346,11 +404,20 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
     {
         return;
     }
-    // Only a hit the ped doesn't get up from, as Char::HandleCarImpact decides it: run over lying on the ground, or
-    // hit at a killing speed (a player's car kills from 0.1, others from 0.2, or 0.3 for a player hit).
     Ped* pPed = pChar->mpPed;
-    const s32 killing = pCar->mPedType == ped_type::player_2 ? 0x666 : (pPed->mPedType == ped_type::player_2 ? 0x1333 : 0xCCC);
-    if (pPed->mInvulnerability > 0 || (pChar->mPedState2 != ped_state_2::lying_on_floor_22 && impact.GetLength_41E260().mValue < killing))
+    const bool hard = pPed->mInvulnerability <= 0 &&
+        impact.GetLength_41E260().mValue >= (pPed->mPedType == ped_type::player_2 && pCar->mPedType != ped_type::player_2 ? kHardOnPlayer : kHard);
+    Struck* pS = FindStruck(pPed);
+    if (!pS)
+    {
+        pS = &sStruck[sNextStruck];
+        sNextStruck = (sNextStruck + 1) % kMaxStruck;
+        pS->mPed = pPed->mId;
+        pS->mHard = false;
+    }
+    pS->mTime = PortFrameLoop::WorldSeconds();
+    pS->mHard |= hard;
+    if (!hard)
     {
         return;
     }
@@ -467,9 +534,14 @@ void Clean(Car* pCar)
     }
 }
 
-void Pool(Fix16 x, Fix16 y)
+void Pool(const Ped* pPed, Fix16 x, Fix16 y)
 {
     if (gPortNoDraw)
+    {
+        return;
+    }
+    const Struck* pS = pPed ? FindStruck(pPed) : NULL;
+    if (pS && !pS->mHard)
     {
         return;
     }
@@ -622,3 +694,4 @@ void Draw(Sprite* pCarSprite)
     }
 }
 } // namespace PortCarBlood
+

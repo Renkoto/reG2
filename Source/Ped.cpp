@@ -52,6 +52,9 @@
 #include "Explosion.hpp"
 #include "char.hpp"
 #include "debug.hpp"
+#if defined(GTA2_PORT)
+#include "../port/src/car_blood.hpp"
+#endif
 #include "error.hpp"
 #include "GameSession.hpp"
 #include "map_0x370.hpp"
@@ -11782,6 +11785,10 @@ void Ped::Kill()
             {
                 if (!mCar && mGameObject->mAnimationState != Char_Anim_state::Electrocuted_17)
                 {
+#if defined(GTA2_PORT)
+                    // Port: BLOOD ON CARS, tyres through the pool leave bloody tracks (design document, page 23).
+                    PortCarBlood::Pool(this, mCam.x, mCam.y);
+#endif
                     gParticle_8->SpawnBlood(mCam.x, mCam.y, mCam.z);
                 }
             }
