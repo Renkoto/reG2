@@ -16,6 +16,7 @@
 // Port: TWIN STICK shot leads.
 #include "../port/src/twin_stick.hpp"
 #include "../port/src/rand/particle.hpp" // particles on a stream of their own in a network game (port/docs/netcode.md)
+#include "../port/src/car_blood.hpp"
 #endif
 
 // Forward declarations: the functions below are in address order
@@ -150,6 +151,10 @@ void ParticleManager::EmitBloodBurst(Fix16 x, Fix16 y, Fix16 z, Ang16 ang)
 MATCH_FUNC(0x53e880)
 void ParticleManager::SpawnBlood(Fix16 xpos, Fix16 ypos, Fix16 zpos)
 {
+#if defined(GTA2_PORT)
+    // Port: BLOOD ON CARS, the tyres that go through the pool leave bloody tracks (the design document, page 23).
+    PortCarBlood::Pool(xpos, ypos);
+#endif
     Particle_4C* pNewParticle = gParticle_8->New(xpos, ypos, 0, 0, 0, 0);
     if (pNewParticle)
     {

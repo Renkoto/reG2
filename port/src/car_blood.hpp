@@ -1,5 +1,6 @@
-// BLOOD ON CARS: the original design document's (page 11) "every time a ped is run over, attach a blood particle object
-// to the car", never made. Purely visual: no game random numbers, nothing the simulation reads.
+// BLOOD ON CARS: the original design document's "every time a ped is run over, attach a blood particle object to the car"
+// (page 11) and "Pedestrians. Leaves bloody skids." (page 23), never made. Purely visual: no game random numbers, nothing
+// the simulation reads.
 #pragma once
 
 #include "Fix16_Point.hpp"
@@ -14,6 +15,10 @@ namespace PortCarBlood
 void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact);
 // The car's damage repaired (Car::RepairDamage): a respray, a garage or a script.
 void Clean(Car* pCar);
-// In Sprite::Draw, just after the car's quad (gSpriteVerts).
+// In Sprite::Draw, just after the car's quad (gSpriteVerts): its blood, and its tyres through any pool of blood.
 void Draw(Sprite* pCarSprite);
+// A pool of blood under a dead ped (ParticleManager::SpawnBlood).
+void Pool(Fix16 x, Fix16 y);
+// In the map's draw, for each layer from 1 to 7 (MapRenderer::Draw): the bloody tyre tracks before its sprites.
+void DrawGround(s32 layer);
 } // namespace PortCarBlood

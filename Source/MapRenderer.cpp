@@ -2,7 +2,8 @@
 #include "Camera.hpp"
 #if defined(GTA2_PORT)
 // Port: frames between logic steps, the port's lights (headlights, light effects), the day and night cycle,
-// ambient occlusion and FIRE SMOKE.
+// ambient occlusion, FIRE SMOKE and BLOOD ON CARS.
+#include "../port/src/car_blood.hpp"
 #include "../port/src/fire_smoke.hpp"
 #include "../port/src/frame_loop.hpp"
 #include "../port/src/lights.hpp"
@@ -3609,6 +3610,10 @@ void MapRenderer::Draw()
     {
         if (zLayer != 0)
         {
+#if defined(GTA2_PORT)
+            // Port: BLOOD ON CARS' tyre tracks on the ground, under the sprites at this height.
+            PortCarBlood::DrawGround(zLayer);
+#endif
             gSpriteRenderer->Draw(zLayer); // draw all sprites at zLayer
 #if defined(GTA2_PORT)
             // Port: FIRE SMOKE at this height, with the sprites, so that the blocks drawn next hide it as they do them.
@@ -3765,6 +3770,9 @@ void MapRenderer::Draw()
             }
         }
     }
+#if defined(GTA2_PORT)
+    PortCarBlood::DrawGround(7);
+#endif
     gSpriteRenderer->Draw(7);    // draw all sprites on the highest layer
 #if defined(GTA2_PORT)
     PortFireSmoke::DrawLayer(7);
