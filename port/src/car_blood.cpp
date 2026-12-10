@@ -53,7 +53,9 @@ const s32 kNumReds = sizeof(kReds) / sizeof(kReds[0]);
 const s16 kPoolSprite = 191 + 5;
 const s32 kBaseRed = 1, kLightStep = 32; // the paint's average shade, and a red lighter or darker every kLightStep
 const u32 kAlpha = 0xA0; // drawn as a translucent sprite (Sprite::ComputeDrawFlags): the paint shows through
-const s32 kMaxSplats = 3; // a car's: past them a new one takes the place of its oldest
+// A car's drops: a splatter adds those not there yet, or nothing once they would pass kMaxDrops. None ever goes but
+// with a repair: hit after hit the car fills up to a few splatters, then stays as it is.
+const s32 kMaxDrops = 64;
 const s32 kMaxCars = 32; // past them the car hit the longest ago is cleaned
 const f64 kSamePed = 1.0; // seconds: the same ped hit again by the same car (or a network client's resimulated tick)
 
@@ -62,7 +64,12 @@ struct Splat
     u8 mShape;
     u8 mTurn; // quarter turns, then 4 more for mirrored
     u8 mX, mY; // its top left texel on the car's sprite
-    u8 mRed[kShapeH][kShapeW]; // 1 + its kReds, 0 for none
+};
+
+struct Drop
+{
+    u8 mX, mY; // the car's texel
+    u8 mRed; // its kReds
 };
 
 struct Bloody
@@ -72,8 +79,9 @@ struct Bloody
     s16 mCarSprite; // the car's when hit: a wreck's is another
     u32 mLastPed;
     f64 mLastHit;
-    s32 mCount; // splats made, the last kMaxSplats of them kept
-    Splat mSplats[kMaxSplats];
+    s32 mHits;
+    s32 mNumDrops;
+    Drop mDrops[kMaxDrops];
 };
 
 Bloody sCars[kMaxCars];
@@ -210,7 +218,8 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
         pB->mpCar = pCar;
         pB->mInstanceId = pCar->mCarSprite->mInstanceId;
         pB->mCarSprite = pCar->mCarSprite->mTypeSpriteIdx;
-        pB->mCount = 0;
+        pB->mHits = 0;
+        pB->mNumDrops = 0;
     }
     pB->mLastPed = pPed->mId;
     pB->mLastHit = now;
@@ -228,7 +237,7 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
     // The hit edge on top: the nearest of the four, the drops thrown in from it.
     const s32 ex = hitX - pCarIndex->mWidth / 2, ey = hitY - pCarIndex->mHeight / 2;
     const bool side = (ex < 0 ? -ex : ex) * pCarIndex->mHeight > (ey < 0 ? -ey : ey) * pCarIndex->mWidth;
-    const u32 h = Hash(static_cast<u16>(pSprite->mInstanceId), pPed->mId + pB->mCount);
+    const u32 h = Hash(static_cast<u16>(pSprite->mInstanceId), pPed->mId + pB->mHits++);
     Splat splat;
     splat.mShape = static_cast<u8>(h % (sizeof(kShapes) / sizeof(kShapes[0])));
     splat.mTurn = static_cast<u8>((side ? (ex < 0 ? 1 : 3) : (ey < 0 ? 0 : 2)) | (h & 4));
@@ -254,18 +263,35 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
             }
         }
     }
+    // Its drops not on the car yet, all of them or none: a splatter is never cut short.
+    Drop added[kShapeW * kShapeH];
+    s32 numAdded = 0;
     for (s32 y = 0; y < kShapeH; y++)
     {
         for (s32 x = 0; x < kShapeW; x++)
         {
-            const s32 d = light[y][x] - sum / n;
-            const s32 red = kBaseRed + (d < 0 ? -((-d + kLightStep / 2) / kLightStep) : (d + kLightStep / 2) / kLightStep);
-            const s32 clamped = red < 0 ? 0 : (red >= kNumReds ? kNumReds - 1 : red);
-            splat.mRed[y][x] = Pixel(splat, x, y) ? static_cast<u8>(1 + clamped) : 0;
+            const u8 cx = static_cast<u8>(splat.mX + x), cy = static_cast<u8>(splat.mY + y);
+            s32 i = 0;
+            while (i < pB->mNumDrops && (pB->mDrops[i].mX != cx || pB->mDrops[i].mY != cy))
+            {
+                i++;
+            }
+            if (Pixel(splat, x, y) && i == pB->mNumDrops)
+            {
+                const s32 d = light[y][x] - sum / n;
+                const s32 red = kBaseRed + (d < 0 ? -((-d + kLightStep / 2) / kLightStep) : (d + kLightStep / 2) / kLightStep);
+                const Drop drop = {cx, cy, static_cast<u8>(red < 0 ? 0 : (red >= kNumReds ? kNumReds - 1 : red))};
+                added[numAdded++] = drop;
+            }
         }
     }
-    pB->mSplats[pB->mCount % kMaxSplats] = splat;
-    pB->mCount++;
+    if (pB->mNumDrops + numAdded <= kMaxDrops)
+    {
+        for (s32 i = 0; i < numAdded; i++)
+        {
+            pB->mDrops[pB->mNumDrops++] = added[i];
+        }
+    }
 }
 
 void Clean(Car* pCar)
@@ -325,39 +351,32 @@ void Draw(Sprite* pCarSprite)
     const Vert* pV = gSpriteVerts;
     const f32 du = 1.0f / (pV[1].u - pV[0].u);
     const f32 dv = 1.0f / (pV[3].v - pV[0].v);
-    const s32 count = pB->mCount < kMaxSplats ? pB->mCount : kMaxSplats;
-    for (s32 n = 0; n < count; n++)
+    for (s32 n = 0; n < pB->mNumDrops; n++)
     {
-        const Splat& s = pB->mSplats[n];
-        for (s32 y = 0; y < kShapeH; y++)
+        const Drop& d = pB->mDrops[n];
+        const s32 k = d.mRed;
+        if (cu[k] < 0.0f)
         {
-            for (s32 x = 0; x < kShapeW; x++)
-            {
-                const s32 k = s.mRed[y][x] - 1;
-                if (k < 0 || cu[k] < 0.0f)
-                {
-                    continue;
-                }
-                Vert verts[8];
-                for (s32 i = 0; i < 4; i++)
-                {
-                    const f32 tu = (s.mX + x + (i == 1 || i == 2) - pV[0].u) * du;
-                    const f32 tv = (s.mY + y + (i >= 2) - pV[0].v) * dv;
-                    for (s32 j = 0; j < 8; j += 4)
-                    {
-                        Vert& out = verts[j + i];
-                        out = pV[j + i];
-                        out.x = pV[j].x + tu * (pV[j + 1].x - pV[j].x) + tv * (pV[j + 3].x - pV[j].x);
-                        out.y = pV[j].y + tu * (pV[j + 1].y - pV[j].y) + tv * (pV[j + 3].y - pV[j].y);
-                        out.z = pV[j].z + tu * (pV[j + 1].z - pV[j].z) + tv * (pV[j + 3].z - pV[j].z);
-                    }
-                    verts[i].u = cu[k];
-                    verts[i].v = cv[k];
-                    verts[i].diff = kAlpha << 24 | 0xFFFFFFu;
-                }
-                pgbh_DrawQuad(flags, pTextures[k], verts, 255);
-            }
+            continue;
         }
+        Vert verts[8];
+        for (s32 i = 0; i < 4; i++)
+        {
+            const f32 tu = (d.mX + (i == 1 || i == 2) - pV[0].u) * du;
+            const f32 tv = (d.mY + (i >= 2) - pV[0].v) * dv;
+            for (s32 j = 0; j < 8; j += 4)
+            {
+                Vert& out = verts[j + i];
+                out = pV[j + i];
+                out.x = pV[j].x + tu * (pV[j + 1].x - pV[j].x) + tv * (pV[j + 3].x - pV[j].x);
+                out.y = pV[j].y + tu * (pV[j + 1].y - pV[j].y) + tv * (pV[j + 3].y - pV[j].y);
+                out.z = pV[j].z + tu * (pV[j + 1].z - pV[j].z) + tv * (pV[j + 3].z - pV[j].z);
+            }
+            verts[i].u = cu[k];
+            verts[i].v = cv[k];
+            verts[i].diff = kAlpha << 24 | 0xFFFFFFu;
+        }
+        pgbh_DrawQuad(flags, pTextures[k], verts, 255);
     }
 }
 } // namespace PortCarBlood
