@@ -286,6 +286,9 @@ else()
         target_include_directories(gta2 PRIVATE ${CMAKE_CURRENT_LIST_DIR}/include ${ROOT}/Source ${ROOT})
         target_link_libraries(gta2 PRIVATE user32 advapi32 version)
         target_link_options(gta2 PRIVATE -static -static-libgcc -static-libstdc++ -lpthread)
+        # 8 MB as on Linux, for the main thread and the threads made with the default size: 1 MB is Windows' default, and
+        # GL drivers (AMD's) and unshield (1 MB buffers on the stack, in the setup's thread) need more.
+        target_link_options(gta2 PRIVATE -Wl,--stack,8388608)
         # SDL3.dll with a shared SDL3; none with the packages' static one.
         set(dlls $<TARGET_RUNTIME_DLLS:gta2>)
         add_custom_command(TARGET gta2 POST_BUILD

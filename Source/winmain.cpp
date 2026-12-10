@@ -150,6 +150,8 @@ void LoadBeginSceneCBPtr()
     }
 }
 
+#if !defined(GTA2_PORT)
+// Never run: makes the VC6 linker keep these functions for the byte-for-byte check.
 void force_link()
 {
     ObjectDefinitions phi_8ca8;
@@ -333,6 +335,7 @@ void force_link()
     Particle_4C particle;
     particle.PoolAllocate();
 }
+#endif
 
 DEFINE_GLOBAL(HINSTANCE, gHInstance, 0x708220);
 DEFINE_STATIC_GLOBAL(HANDLE, sMutex, 0x707078);

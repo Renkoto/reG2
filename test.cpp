@@ -20,6 +20,8 @@
 
 extern void EnableBoot2MapDebugOptions();
 
+#if !defined(GTA2_PORT)
+// Never run: makes the VC6 linker keep these functions for the byte-for-byte check.
 void test_file()
 {
     File::GetFileSize(0);
@@ -154,12 +156,14 @@ void test_ScriptManager_C1EA8()
 }
 
 void force_link();
+#endif
 
 s32 APIENTRY WinMain(HINSTANCE hInstance,
                      HINSTANCE hPrevInstance,
                      LPSTR     lpCmdLine,
                      s32       nCmdShow)
  {
+#if !defined(GTA2_PORT)
     if (lpCmdLine && strstr(lpCmdLine, "billybobbins"))
     {
         test_text_0x14();
@@ -177,6 +181,7 @@ s32 APIENTRY WinMain(HINSTANCE hInstance,
 
         force_link();
     }
+#endif
 
     if (lpCmdLine && strstr(lpCmdLine, "--check_vars_only"))
     {
