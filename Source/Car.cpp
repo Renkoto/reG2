@@ -4,6 +4,8 @@
 #include "../port/src/twin_stick.hpp"
 // Port: VIBRATION for the player's crashes (ApplyImpactDamage).
 #include "../port/src/rumble.hpp"
+// Port: BLOOD ON CARS, washed off with the damage (RepairDamage).
+#include "../port/src/car_blood.hpp"
 #endif
 #include "car_shop_event.hpp"
 #include "car_thread_trigger.hpp"
@@ -3565,6 +3567,10 @@ void Car::RepairDamage()
 
     mAttachments.CleanupSpriteList();
     ResetEngineStatus();
+#if defined(GTA2_PORT)
+    // Port: BLOOD ON CARS, a repaired car (a respray, a script) is clean too.
+    PortCarBlood::Clean(this);
+#endif
 }
 
 MATCH_FUNC(0x43d690)

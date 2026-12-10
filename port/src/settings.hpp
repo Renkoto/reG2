@@ -58,6 +58,7 @@ enum Id
     kTouchSize,
     kTouchOpacity,
     kAspectRatio,
+    kCarBlood,
     kCount,
     // Group titles in the pages' lists: the settings after one, up to the next, are under it.
     kSavesGroup,
@@ -109,6 +110,8 @@ bool LightEffects();
 bool AmbientOcclusion();
 // FIRE EFFECTS: HEAT HAZE (heat_haze.hpp), smoke and embers (fire_smoke.hpp).
 bool FireEffects();
+// BLOOD ON CARS: the blood of the peds a car runs over, on its paint (car_blood.hpp).
+bool CarBlood();
 
 // LIGHTING's DAY-NIGHT CYCLE (day_night.hpp), its CYCLE LENGTH in minutes and its START TIME, the hour a
 // level starts at.
