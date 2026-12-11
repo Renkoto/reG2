@@ -667,7 +667,7 @@ void Draw(Sprite* pCarSprite)
             }
             verts[i].u = cu[k];
             verts[i].v = cv[k];
-            verts[i].diff = kAlpha << 24 | 0xFFFFFFu;
+            verts[i].diff = kAlpha << 24 | 0xC0C0C0u;
         }
         pgbh_DrawQuad(flags, pTextures[k], verts, 255);
     }
