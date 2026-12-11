@@ -7,7 +7,6 @@
 
 class Car;
 class Char;
-class Ped;
 class Sprite;
 
 namespace PortCarBlood
@@ -19,7 +18,7 @@ void Clean(Car* pCar);
 // In Sprite::Draw, just after the car's quad (gSpriteVerts): its blood, and its tyres through any pool of blood.
 void Draw(Sprite* pCarSprite);
 // A pool of blood under a dead ped (Ped::Kill, with ParticleManager::SpawnBlood).
-void Pool(const Ped* pPed, Fix16 x, Fix16 y);
+void Pool(Fix16 x, Fix16 y);
 // In the map's draw, for each layer from 1 to 7 (MapRenderer::Draw): the layer whose sprites are drawn next.
 void GroundLayer(s32 layer);
 // Among them (SpriteTree::Draw), after the ground's: that layer's bloody tyre tracks, once.

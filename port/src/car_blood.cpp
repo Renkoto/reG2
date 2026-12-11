@@ -63,17 +63,8 @@ const s32 kMaxDrops = 96;
 const s32 kMaxCars = 32; // past them the car hit the longest ago is cleaned
 const f64 kSamePed = 1.0; // seconds: the same ped hit again by the same car (or a network client's resimulated tick)
 // A hit that leaves blood: hard enough to kill outright (Char::HandleCarImpact), a player from 0.3, any other ped from
-// 0.2; a slower one, even one the game kills by, leaves none, nor the ped's pool any track.
+// 0.2; a slower one, even one the game kills by, leaves none.
 const s32 kHard = 0xCCC, kHardOnPlayer = 0x1333;
-const s32 kMaxStruck = 16;
-const f64 kStruckSeconds = 5.0; // from the hit to the ped's death and pool
-
-struct Struck
-{
-    u32 mPed;
-    f64 mTime;
-    bool mHard;
-};
 
 struct Splat
 {
@@ -102,8 +93,6 @@ struct Bloody
 };
 
 Bloody sCars[kMaxCars];
-Struck sStruck[kMaxStruck];
-s32 sNextStruck;
 
 const sprite_index* SpriteIndex(s32 type, s16 idx)
 {
@@ -380,20 +369,6 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
     }
 }
 
-// The ped's last hits by a car, if any lately.
-Struck* FindStruck(const Ped* pPed)
-{
-    for (s32 i = 0; i < kMaxStruck; i++)
-    {
-        const f64 age = PortFrameLoop::WorldSeconds() - sStruck[i].mTime;
-        if (sStruck[i].mPed == pPed->mId && sStruck[i].mTime > 0.0 && age >= 0.0 && age < kStruckSeconds)
-        {
-            return &sStruck[i];
-        }
-    }
-    return NULL;
-}
-
 u32 Hash(u32 a, u32 b)
 {
     u32 h = a * 0x9E3779B1u ^ b * 0x85EBCA77u;
@@ -413,16 +388,6 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
     Ped* pPed = pChar->mpPed;
     const bool hard = pPed->mInvulnerability <= 0 &&
         impact.GetLength_41E260().mValue >= (pPed->mPedType == ped_type::player_2 && pCar->mPedType != ped_type::player_2 ? kHardOnPlayer : kHard);
-    Struck* pS = FindStruck(pPed);
-    if (!pS)
-    {
-        pS = &sStruck[sNextStruck];
-        sNextStruck = (sNextStruck + 1) % kMaxStruck;
-        pS->mPed = pPed->mId;
-        pS->mHard = false;
-    }
-    pS->mTime = PortFrameLoop::WorldSeconds();
-    pS->mHard |= hard;
     if (!hard)
     {
         return;
@@ -540,14 +505,9 @@ void Clean(Car* pCar)
     }
 }
 
-void Pool(const Ped* pPed, Fix16 x, Fix16 y)
+void Pool(Fix16 x, Fix16 y)
 {
     if (gPortNoDraw)
-    {
-        return;
-    }
-    const Struck* pS = pPed ? FindStruck(pPed) : NULL;
-    if (pS && !pS->mHard)
     {
         return;
     }

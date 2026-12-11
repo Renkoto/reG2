@@ -11787,7 +11787,7 @@ void Ped::Kill()
                 {
 #if defined(GTA2_PORT)
                     // Port: BLOOD ON CARS, tyres through the pool leave bloody tracks (design document, page 23).
-                    PortCarBlood::Pool(this, mCam.x, mCam.y);
+                    PortCarBlood::Pool(mCam.x, mCam.y);
 #endif
                     gParticle_8->SpawnBlood(mCam.x, mCam.y, mCam.z);
                 }
