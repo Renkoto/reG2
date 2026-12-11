@@ -383,12 +383,13 @@ u32 Hash(u32 a, u32 b)
     h ^= h >> 13;
     return h;
 }
-// Peds' feet through a pool of blood leave a few prints: one as the walk or run cycle puts a foot down (its frames 0
-// and 4 of 8, Char::UpdateAnimState), left and right of its legs as drawn, however the ped moves; none on the spot.
+// Peds' feet through a pool of blood leave a few prints: one a footstep, as sound_obj::ProcessPed plays it (frames 1
+// and 5 of the walk, run or punch cycle, moving), left and right of its legs as drawn, however the ped moves.
 const s32 kMaxPrints = 256;
 const s32 kMaxWalkers = 16;
-const s32 kPrintSteps = 10; // steps a wet foot prints
+const s32 kPrintSteps = 6; // steps a wet foot prints
 const f32 kFootSide = 2.0f / 64.0f; // a foot off the body's middle
+const f32 kStride = 4.0f / 64.0f;
 const s32 kFootW = 3, kFootL = 5; // the left shoe's sole and heel, toes on the first row
 const char kFoot[] = ".##"
                      "###"
@@ -610,11 +611,21 @@ void Feet(Sprite* pSprite)
     }
     const f64 now = PortFrameLoop::WorldSeconds();
     const f32 x = pSprite->mXy.x.ToFloat(), y = pSprite->mXy.y.ToFloat();
+    const Ang16 legs(static_cast<s16>(PortTwinStick::LegsAngle(pSprite)), 0);
+    Fix16_Point foot(Fix16(kFootSide), Fix16(0));
+    foot.RotateByAngle(legs);
+    const f32 fx = foot.x.ToFloat(), fy = foot.y.ToFloat();
+    // Wet on the red under its middle or where its feet reach in a stride, kStride either way.
+    const f32 sx = fx * kStride / kFootSide, sy = fy * kStride / kFootSide;
+    const f32 px[5] = {x, x + sx, x - sx, x + sy, x - sy}, py[5] = {y, y + sy, y - sy, y - sx, y + sx};
     bool wet = false;
     for (s32 i = 0; i < kMaxPools && !wet; i++)
     {
         const f64 age = now - sPools[i].mBorn;
-        wet = age < kPoolSeconds && fabsf(sPools[i].mX - x) < 0.5f && fabsf(sPools[i].mY - y) < 0.5f && InPool(sPools[i], age, x, y);
+        for (s32 k = 0; k < 5 && !wet && age < kPoolSeconds && fabsf(sPools[i].mX - x) < 0.5f && fabsf(sPools[i].mY - y) < 0.5f; k++)
+        {
+            wet = InPool(sPools[i], age, px[k], py[k]);
+        }
     }
     Walker* pW = NULL;
     for (s32 i = 0; i < kMaxWalkers && !pW; i++)
@@ -644,26 +655,21 @@ void Feet(Sprite* pSprite)
     {
         pW->mLeft = kPrintSteps;
     }
-    // The walk and run frames: 0 to 15 from the body's first sprite, 37 to 52 with a weapon (as PortTwinStick::DrawLegs).
-    const s32 idx = pSprite->mTypeSpriteIdx;
-    const s32 body = idx >= 316 ? 316 : (idx >= 158 ? 158 : 0);
-    const s32 frame = idx - body - (idx - body >= 37 ? 37 : 0);
     const s32 anim = pChar->mAnimationState;
-    const bool walking = (anim == Char_Anim_state::Walking_0 || anim == Char_Anim_state::Running_1) && frame <= 15;
-    const s32 step = frame % 8;
+    const s32 frame = pChar->mAnimationFrame;
+    const bool walking = (anim == Char_Anim_state::Walking_0 || anim == Char_Anim_state::Running_1 ||
+                          anim == Char_Anim_state::Punching_4) && pChar->get_velocity() > Fix16(0);
+    // None on the spot, running into a wall.
     const bool moved = fabsf(x - pW->mX) + fabsf(y - pW->mY) > kFootSide * 2.0f;
-    if (walking && step % 4 == 0 && frame != pW->mFrame && pW->mLeft > 0 && moved)
+    if (walking && (frame == 1 || frame == 5) && frame != pW->mFrame && pW->mLeft > 0 && moved)
     {
-        const s32 side = step == 0 ? 1 : -1;
-        const Ang16 legs(static_cast<s16>(PortTwinStick::LegsAngle(pSprite)), 0);
-        Fix16_Point foot(Fix16(side * kFootSide), Fix16(0));
-        foot.RotateByAngle(legs);
+        const s32 side = frame == 1 ? 1 : -1;
         Fix16_Point ahead(Fix16(0), Fix16(1));
         ahead.RotateByAngle(legs);
         Print& pr = sPrints[sNextPrint];
         sNextPrint = (sNextPrint + 1) % kMaxPrints;
-        pr.mX = x + foot.x.ToFloat();
-        pr.mY = y + foot.y.ToFloat();
+        pr.mX = x + side * fx;
+        pr.mY = y + side * fy;
         pr.mZ = pSprite->mZpos.ToFloat();
         pr.mAngle = atan2f(ahead.y.ToFloat(), ahead.x.ToFloat());
         pr.mSide = side;
@@ -738,7 +744,7 @@ void DrawGround()
         pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, pTexture, verts, 255);
     }
 
-    // Footprints, a quad a texel of kFoot, in the pool's darkest red, fainter step after step.
+    // Footprints, a quad a texel of kFoot in the pool's darkest red, fewer of them step after step and drying.
     STexture* pRed;
     f32 ru, rv;
     if (!RedTexel(0, &pRed, &ru, &rv))
@@ -749,12 +755,13 @@ void DrawGround()
     {
         const Print& pr = sPrints[n];
         const f64 age = now - pr.mBorn;
-        const f32 fade = age < kMarkSeconds ? 1.0f : 1.0f - static_cast<f32>((age - kMarkSeconds) / (3.0 * kDrySeconds));
-        if (pr.mBorn <= 0.0 || age < 0.0 || fade <= 0.0f || (static_cast<s32>(pr.mZ) < 7 ? static_cast<s32>(pr.mZ) : 7) != layer)
+        const s32 dry = age < kMarkSeconds ? 0 : static_cast<s32>((age - kMarkSeconds) / kDrySeconds) + 1;
+        // Out of 16, the texels kept: from 14 down to 6 along the steps, 4 fewer each time it dries.
+        const s32 keep = 14 - 8 * pr.mStep / (kPrintSteps - 1) - 4 * dry;
+        if (pr.mBorn <= 0.0 || age < 0.0 || keep <= 0 || (static_cast<s32>(pr.mZ) < 7 ? static_cast<s32>(pr.mZ) : 7) != layer)
         {
             continue;
         }
-        const u32 alpha = static_cast<u32>(kPrintAlpha * fade * (1.0f - 0.5f * pr.mStep / kPrintSteps));
         const f32 ax = cosf(pr.mAngle), ay = sinf(pr.mAngle);
         const f32 z = (static_cast<s32>(pr.mZ * 64.0f + 0.5f)) / 64.0f;
         for (s32 ty = 0; ty < kFootL; ty++)
@@ -762,7 +769,8 @@ void DrawGround()
             for (s32 tx = 0; tx < kFootW; tx++)
             {
                 // The left foot's shape mirrored for the right one; the toes ahead.
-                if (kFoot[(kFootL - 1 - ty) * kFootW + (pr.mSide > 0 ? tx : kFootW - 1 - tx)] != '#')
+                if (kFoot[(kFootL - 1 - ty) * kFootW + (pr.mSide > 0 ? tx : kFootW - 1 - tx)] != '#' ||
+                    static_cast<s32>(Hash(static_cast<u32>(n), ty * kFootW + tx) % 16) >= keep)
                 {
                     continue;
                 }
@@ -772,7 +780,7 @@ void DrawGround()
                     const f32 lx = (tx + (i == 1 || i == 2) - kFootW / 2.0f) / 64.0f;
                     const f32 ly = (ty + (i >= 2) - kFootL / 2.0f) / 64.0f;
                     GroundVert(pCam, pr.mX + ly * ax - lx * ay, pr.mY + ly * ay + lx * ax, z, &verts[i]);
-                    verts[i].diff = alpha << 24 | 0xC0C0C0u;
+                    verts[i].diff = kPrintAlpha << 24 | 0xC0C0C0u;
                     verts[i].u = ru;
                     verts[i].v = rv;
                 }
