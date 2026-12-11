@@ -747,14 +747,15 @@ void DrawGround()
     }
     const f64 now = PortFrameLoop::WorldSeconds();
     const Camera* pCam = gViewCamera;
-    for (s32 n = 0; n < kMaxMarks; n++)
+    // A frame at a time, so that the marks of one texture are drawn at once.
+    for (s32 n = 0; n < 3 * kMaxMarks; n++)
     {
-        const Mark& m = sMarks[n];
+        const Mark& m = sMarks[n % kMaxMarks];
         const f64 age = now - m.mBorn;
         const s32 dry = age < kMarkSeconds ? 0 : static_cast<s32>((age - kMarkSeconds) / kDrySeconds) + 1;
         const s32 frame = m.mFrame + dry;
         // Drawn with the sprites of its height (a sprite at z is in the pass of z's whole part).
-        if (m.mBorn <= 0.0 || frame > 3 || age < 0.0 || (static_cast<s32>(m.mZ) < 7 ? static_cast<s32>(m.mZ) : 7) != layer)
+        if (m.mBorn <= 0.0 || frame != 1 + n / kMaxMarks || age < 0.0 || (static_cast<s32>(m.mZ) < 7 ? static_cast<s32>(m.mZ) : 7) != layer)
         {
             continue;
         }
@@ -926,11 +927,12 @@ void Draw(Sprite* pCarSprite)
     const Vert* pV = gSpriteVerts;
     const f32 du = 1.0f / (pV[1].u - pV[0].u);
     const f32 dv = 1.0f / (pV[3].v - pV[0].v);
-    for (s32 n = 0; n < pB->mNumDrops; n++)
+    // A texture at a time, the pool's then the splat's: the renderer draws a run of quads of one texture at once.
+    for (s32 n = 0; n < 2 * pB->mNumDrops; n++)
     {
-        const Drop& d = pB->mDrops[n];
+        const Drop& d = pB->mDrops[n % pB->mNumDrops];
         const s32 k = d.mRed;
-        if (cu[k] < 0.0f)
+        if (cu[k] < 0.0f || (kReds[k].mSprite < 0) != (n < pB->mNumDrops))
         {
             continue;
         }
