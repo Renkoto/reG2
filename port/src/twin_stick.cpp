@@ -801,6 +801,19 @@ bool DrawLegs(const Sprite* pSprite, STexture*, u32 flags, const Vert* pVerts, s
     return true;
 }
 
+s32 LegsAngle(const Sprite* pSprite)
+{
+    Ped* pPed = OnFootPed();
+    const s32 rotation = pSprite->mRotation.rValue;
+    if (!PortSettings::StrafeAnimation() || !pPed || !sMoving || pSprite != pPed->GetSprite() || !sBackward)
+    {
+        return rotation;
+    }
+    // Backpedalling DrawLegs turns them to the move, the other way.
+    const s32 off = Diff(sMove, rotation);
+    return (rotation + off - (off > 0 ? 720 : -720) + 2880) % 1440;
+}
+
 void AimTurret(Car* pCar)
 {
 #if defined(GTA2_PORT_SDL)

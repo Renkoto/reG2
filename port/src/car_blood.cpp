@@ -14,6 +14,7 @@
 #include "net_hooks.hpp"
 #include "settings.hpp"
 #include "sprite.hpp"
+#include "twin_stick.hpp"
 #include <math.h>
 #include <string.h>
 
@@ -188,6 +189,7 @@ const s32 kMaxMarks = 256;
 const f64 kMarkSeconds = 20.0, kDrySeconds = 2.0; // a mark stays, then dries a frame every kDrySeconds
 const s32 kMaxTyres = 16;
 const u32 kTrackAlpha = 0x90;
+const u32 kPrintAlpha = 0xB0;
 
 struct BloodPool
 {
@@ -381,6 +383,74 @@ u32 Hash(u32 a, u32 b)
     h ^= h >> 13;
     return h;
 }
+// Peds' feet through a pool of blood leave a few prints: one as the walk or run cycle puts a foot down (its frames 0
+// and 4 of 8, Char::UpdateAnimState), left and right of its legs as drawn, however the ped moves; none on the spot.
+const s32 kMaxPrints = 256;
+const s32 kMaxWalkers = 16;
+const s32 kPrintSteps = 10; // steps a wet foot prints
+const f32 kFootSide = 2.0f / 64.0f; // a foot off the body's middle
+const s32 kFootW = 3, kFootL = 5; // the left shoe's sole and heel, toes on the first row
+const char kFoot[] = ".##"
+                     "###"
+                     "##."
+                     "..."
+                     "##.";
+
+struct Print
+{
+    f32 mX, mY, mZ, mAngle; // its middle, and the foot's angle on the ground
+    s32 mSide; // 1 the left foot, -1 the right
+    s32 mStep; // 0 the first out of the pool
+    f64 mBorn;
+};
+
+struct Walker
+{
+    const Char* mpChar;
+    s16 mInstanceId;
+    s32 mFrame; // the cycle's frame last drawn, -1 not walking
+    s32 mLeft; // prints its feet still leave
+    f32 mX, mY; // at its last print
+    f64 mSeen;
+};
+
+Print sPrints[kMaxPrints];
+s32 sNextPrint;
+Walker sWalkers[kMaxWalkers];
+
+// Each red's texel in its sprite: a quad's UVs all on one texel's centre take its colour alone.
+bool RedTexel(s32 k, STexture** ppTexture, f32* pU, f32* pV)
+{
+    const s16 sprite =
+        kReds[k].mSprite < 0 ? static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + kPoolSprite) : kReds[k].mSprite;
+    const sprite_index* pIndex = SpriteIndex(sprite_types_enum::code_obj2_8, sprite);
+    *ppTexture = gTextureCache_15D8->GetSpriteTexture(sprite_types_enum::code_obj2_8, sprite, palette_types_enum::sprites_2, 0);
+    for (s32 i = 0; i < pIndex->mWidth * pIndex->mHeight; i++)
+    {
+        if (pIndex->mpData[(i / pIndex->mWidth) * 256 + i % pIndex->mWidth] == kReds[k].mColour)
+        {
+            *pU = i % pIndex->mWidth + 0.5f;
+            *pV = i / pIndex->mWidth + 0.5f;
+            return true;
+        }
+    }
+    return false;
+}
+
+// A ground point as the game projects a sprite's corner: the screen's in out, the world's in out[4].
+void GroundVert(const Camera* pCam, f32 wx, f32 wy, f32 z, Vert* out)
+{
+    const f32 rhw = 1.0f / (pCam->mCurPos.mZ.ToFloat() + (8.0f - z));
+    out->x = pCam->mScreenScale.x.ToFloat() * (wx - pCam->mCurPos.mX.ToFloat()) * rhw + pCam->mScreenPxCenterX;
+    out->y = pCam->mScreenScale.x.ToFloat() * (wy - pCam->mCurPos.mY.ToFloat()) * rhw + pCam->mScreenPxCenterY;
+    out->z = rhw;
+    out->w = rhw;
+    out->spec = 0;
+    out[4] = *out;
+    out[4].x = wx;
+    out[4].y = wy;
+    out[4].z = z;
+}
 } // namespace
 
 void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
@@ -531,6 +601,81 @@ void Pool(Fix16 x, Fix16 y)
     p.mBorn = PortFrameLoop::WorldSeconds();
 }
 
+void Feet(Sprite* pSprite)
+{
+    Char* pChar = pSprite->AsCharB4();
+    if (!PortSettings::CarBlood() || !bDo_blood || !pChar || pSprite->mZoom != 0 || !gObjectDefinitions)
+    {
+        return;
+    }
+    const f64 now = PortFrameLoop::WorldSeconds();
+    const f32 x = pSprite->mXy.x.ToFloat(), y = pSprite->mXy.y.ToFloat();
+    bool wet = false;
+    for (s32 i = 0; i < kMaxPools && !wet; i++)
+    {
+        const f64 age = now - sPools[i].mBorn;
+        wet = age < kPoolSeconds && fabsf(sPools[i].mX - x) < 0.5f && fabsf(sPools[i].mY - y) < 0.5f && InPool(sPools[i], age, x, y);
+    }
+    Walker* pW = NULL;
+    for (s32 i = 0; i < kMaxWalkers && !pW; i++)
+    {
+        if (sWalkers[i].mpChar == pChar && sWalkers[i].mInstanceId == pSprite->mInstanceId)
+        {
+            pW = &sWalkers[i];
+        }
+    }
+    for (s32 i = 0; i < kMaxWalkers && !pW && wet; i++)
+    {
+        if (sWalkers[i].mLeft <= 0 || now - sWalkers[i].mSeen > 1.0)
+        {
+            pW = &sWalkers[i];
+            pW->mpChar = pChar;
+            pW->mInstanceId = pSprite->mInstanceId;
+            pW->mFrame = -1;
+            pW->mX = pW->mY = -1.0f;
+        }
+    }
+    if (!pW)
+    {
+        return;
+    }
+    pW->mSeen = now;
+    if (wet)
+    {
+        pW->mLeft = kPrintSteps;
+    }
+    // The walk and run frames: 0 to 15 from the body's first sprite, 37 to 52 with a weapon (as PortTwinStick::DrawLegs).
+    const s32 idx = pSprite->mTypeSpriteIdx;
+    const s32 body = idx >= 316 ? 316 : (idx >= 158 ? 158 : 0);
+    const s32 frame = idx - body - (idx - body >= 37 ? 37 : 0);
+    const s32 anim = pChar->mAnimationState;
+    const bool walking = (anim == Char_Anim_state::Walking_0 || anim == Char_Anim_state::Running_1) && frame <= 15;
+    const s32 step = frame % 8;
+    const bool moved = fabsf(x - pW->mX) + fabsf(y - pW->mY) > kFootSide * 2.0f;
+    if (walking && step % 4 == 0 && frame != pW->mFrame && pW->mLeft > 0 && moved)
+    {
+        const s32 side = step == 0 ? 1 : -1;
+        const Ang16 legs(static_cast<s16>(PortTwinStick::LegsAngle(pSprite)), 0);
+        Fix16_Point foot(Fix16(side * kFootSide), Fix16(0));
+        foot.RotateByAngle(legs);
+        Fix16_Point ahead(Fix16(0), Fix16(1));
+        ahead.RotateByAngle(legs);
+        Print& pr = sPrints[sNextPrint];
+        sNextPrint = (sNextPrint + 1) % kMaxPrints;
+        pr.mX = x + foot.x.ToFloat();
+        pr.mY = y + foot.y.ToFloat();
+        pr.mZ = pSprite->mZpos.ToFloat();
+        pr.mAngle = atan2f(ahead.y.ToFloat(), ahead.x.ToFloat());
+        pr.mSide = side;
+        pr.mStep = kPrintSteps - pW->mLeft;
+        pr.mBorn = now;
+        pW->mLeft--;
+        pW->mX = x;
+        pW->mY = y;
+    }
+    pW->mFrame = walking ? frame : -1;
+}
+
 static s32 sGroundLayer = -1;
 
 void GroundLayer(s32 layer)
@@ -592,6 +737,49 @@ void DrawGround()
         }
         pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, pTexture, verts, 255);
     }
+
+    // Footprints, a quad a texel of kFoot, in the pool's darkest red, fainter step after step.
+    STexture* pRed;
+    f32 ru, rv;
+    if (!RedTexel(0, &pRed, &ru, &rv))
+    {
+        return;
+    }
+    for (s32 n = 0; n < kMaxPrints; n++)
+    {
+        const Print& pr = sPrints[n];
+        const f64 age = now - pr.mBorn;
+        const f32 fade = age < kMarkSeconds ? 1.0f : 1.0f - static_cast<f32>((age - kMarkSeconds) / (3.0 * kDrySeconds));
+        if (pr.mBorn <= 0.0 || age < 0.0 || fade <= 0.0f || (static_cast<s32>(pr.mZ) < 7 ? static_cast<s32>(pr.mZ) : 7) != layer)
+        {
+            continue;
+        }
+        const u32 alpha = static_cast<u32>(kPrintAlpha * fade * (1.0f - 0.5f * pr.mStep / kPrintSteps));
+        const f32 ax = cosf(pr.mAngle), ay = sinf(pr.mAngle);
+        const f32 z = (static_cast<s32>(pr.mZ * 64.0f + 0.5f)) / 64.0f;
+        for (s32 ty = 0; ty < kFootL; ty++)
+        {
+            for (s32 tx = 0; tx < kFootW; tx++)
+            {
+                // The left foot's shape mirrored for the right one; the toes ahead.
+                if (kFoot[(kFootL - 1 - ty) * kFootW + (pr.mSide > 0 ? tx : kFootW - 1 - tx)] != '#')
+                {
+                    continue;
+                }
+                Vert verts[8];
+                for (s32 i = 0; i < 4; i++)
+                {
+                    const f32 lx = (tx + (i == 1 || i == 2) - kFootW / 2.0f) / 64.0f;
+                    const f32 ly = (ty + (i >= 2) - kFootL / 2.0f) / 64.0f;
+                    GroundVert(pCam, pr.mX + ly * ax - lx * ay, pr.mY + ly * ay + lx * ax, z, &verts[i]);
+                    verts[i].diff = alpha << 24 | 0xC0C0C0u;
+                    verts[i].u = ru;
+                    verts[i].v = rv;
+                }
+                pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, pRed, verts, 255);
+            }
+        }
+    }
 }
 
 void Draw(Sprite* pCarSprite)
@@ -618,24 +806,12 @@ void Draw(Sprite* pCarSprite)
         return;
     }
 
-    // Each red's texel in its sprite: a quad's UVs all on one texel's centre take its colour alone.
     STexture* pTextures[kNumReds];
     f32 cu[kNumReds], cv[kNumReds];
     for (s32 k = 0; k < kNumReds; k++)
     {
-        const s16 sprite =
-            kReds[k].mSprite < 0 ? static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + kPoolSprite) : kReds[k].mSprite;
-        const sprite_index* pIndex = SpriteIndex(sprite_types_enum::code_obj2_8, sprite);
-        pTextures[k] = gTextureCache_15D8->GetSpriteTexture(sprite_types_enum::code_obj2_8, sprite, palette_types_enum::sprites_2, 0);
         cu[k] = -1.0f;
-        for (s32 i = 0; i < pIndex->mWidth * pIndex->mHeight && cu[k] < 0.0f; i++)
-        {
-            if (pIndex->mpData[(i / pIndex->mWidth) * 256 + i % pIndex->mWidth] == kReds[k].mColour)
-            {
-                cu[k] = i % pIndex->mWidth + 0.5f;
-                cv[k] = i / pIndex->mWidth + 0.5f;
-            }
-        }
+        RedTexel(k, &pTextures[k], &cu[k], &cv[k]);
     }
     const u32 flags = (pCarSprite->ComputeDrawFlags() & ~0x2380u) | 0x2180u; // blend mode 1, translucent
 

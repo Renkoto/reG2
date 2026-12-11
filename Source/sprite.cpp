@@ -1303,10 +1303,14 @@ void Sprite::Draw()
     pgbh_DrawQuad(Sprite::ComputeDrawFlags(), pTexture, gSpriteVerts, 255);
 #if defined(GTA2_PORT)
     PortHeatHaze::HeatSprite(NULL);
-    // Port: BLOOD ON CARS, on the car's paint, under its lights.
+    // Port: BLOOD ON CARS, on the car's paint, under its lights; a ped's bloody footprints.
     if (pCar)
     {
         PortCarBlood::Draw(this);
+    }
+    else
+    {
+        PortCarBlood::Feet(this);
     }
 #endif
 
