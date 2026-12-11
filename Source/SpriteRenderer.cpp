@@ -3,6 +3,9 @@
 #include "enums.hpp"
 #include "error.hpp"
 #include "sprite.hpp"
+#if defined(GTA2_PORT)
+#include "../port/src/car_blood.hpp"
+#endif
 
 // Forward declarations: the functions below are in address order
 EXPORT s32 get_rdtsc();
@@ -220,9 +223,19 @@ void SpriteTree::Draw()
         }
 
         pIter = gSpriteTreeStack->Pop();
+#if defined(GTA2_PORT)
+        // Port: BLOOD ON CARS' tyre tracks over the pools of blood (draw layer 2) they come out of, under the rest.
+        if (pIter->mpSprite->mDrawLayer > 2)
+        {
+            PortCarBlood::DrawGround();
+        }
+#endif
         pIter->mpSprite->Draw();
         pIter = pIter->mpRight;
     }
+#if defined(GTA2_PORT)
+    PortCarBlood::DrawGround();
+#endif
 }
 
 DEFINE_GLOBAL_INIT(u32, gCyclesPerMs, 1701493, 0x705334);

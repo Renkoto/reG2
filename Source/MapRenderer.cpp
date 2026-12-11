@@ -3611,8 +3611,8 @@ void MapRenderer::Draw()
         if (zLayer != 0)
         {
 #if defined(GTA2_PORT)
-            // Port: BLOOD ON CARS' tyre tracks on the ground, under the sprites at this height.
-            PortCarBlood::DrawGround(zLayer);
+            // Port: BLOOD ON CARS' tyre tracks at this height, drawn with its sprites (SpriteTree::Draw).
+            PortCarBlood::GroundLayer(zLayer);
 #endif
             gSpriteRenderer->Draw(zLayer); // draw all sprites at zLayer
 #if defined(GTA2_PORT)
@@ -3771,7 +3771,7 @@ void MapRenderer::Draw()
         }
     }
 #if defined(GTA2_PORT)
-    PortCarBlood::DrawGround(7);
+    PortCarBlood::GroundLayer(7);
 #endif
     gSpriteRenderer->Draw(7);    // draw all sprites on the highest layer
 #if defined(GTA2_PORT)
