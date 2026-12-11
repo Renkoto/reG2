@@ -703,17 +703,20 @@ void Spatter(const Sprite* pDrop, s32 id, Fix16 slowX, Fix16 slowY)
     {
         return;
     }
-    // It falls back to the height it left the ped at: none in a wall, nor past a ledge with no floor under it.
+    // It falls back to the height it left the ped at: it stays on a slope there, or on a flat floor at that height, not in
+    // a wall nor past a ledge or a step.
     const f32 x = pDrop->mXy.x.ToFloat(), y = pDrop->mXy.y.ToFloat(), z = pDrop->mZpos.ToFloat();
-    const s32 bx = static_cast<s32>(x), by = static_cast<s32>(y), bz = static_cast<s32>(z + 0.01f);
+    const s32 bx = static_cast<s32>(x), by = static_cast<s32>(y), bz = static_cast<s32>(z + 0.1f);
     if (bx < 0 || bx > 255 || by < 0 || by > 255 || bz < 1 || bz > 7)
     {
         return;
     }
     const gmp_block_info* pIn = gMap_0x370->GetBlockOrNull(static_cast<u8>(bx), static_cast<u8>(by), static_cast<u8>(bz));
     const gmp_block_info* pUnder = gMap_0x370->GetBlockOrNull(static_cast<u8>(bx), static_cast<u8>(by), static_cast<u8>(bz - 1));
-    const bool flat = z + 0.01f - bz < 0.05f;
-    if ((pIn && !IS_AIR_TYPE(pIn->mSlopeType)) || (flat && (!pUnder || IS_AIR_TYPE(pUnder->mSlopeType))))
+    const bool ramp = pIn && !IS_AIR_TYPE(pIn->mSlopeType) && IS_GRADIENT_SLOPE(pIn->mSlopeType);
+    const bool floor = (!pIn || IS_AIR_TYPE(pIn->mSlopeType)) && pUnder && !IS_AIR_TYPE(pUnder->mSlopeType) &&
+        !IS_GRADIENT_SLOPE(pUnder->mSlopeType) && fabsf(z - bz) < 0.1f;
+    if (!ramp && !floor)
     {
         return;
     }
@@ -835,13 +838,11 @@ void DrawGround()
         }
     }
 
-    // Stains, a quad a texel of the drop's sprite, in the pool's and the splat's dark reds, fewer as they dry.
-    STexture* pRed2;
-    f32 ru2, rv2;
-    if (!RedTexel(1, &pRed2, &ru2, &rv2))
-    {
-        return;
-    }
+    // Stains, a quad a texel of the drop's sprite, each a texel of the grown pool's sprite as the pool is drawn (opaque,
+    // lit): a few drops of the same blood. Fewer as they dry.
+    const s16 poolSprite = static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + kPoolSprite);
+    const sprite_index* pPool = SpriteIndex(sprite_types_enum::code_obj2_8, poolSprite);
+    STexture* pPoolTexture = gTextureCache_15D8->GetSpriteTexture(sprite_types_enum::code_obj2_8, poolSprite, palette_types_enum::sprites_2, 0);
     const sprite_index* pDrop = SpriteIndex(sprite_types_enum::code_obj2_8, static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + kDropSprite));
     for (s32 n = 0; n < kMaxStains; n++)
     {
@@ -856,16 +857,21 @@ void DrawGround()
         }
         const f32 ax = cosf(st.mAngle), ay = sinf(st.mAngle);
         const f32 z = (static_cast<s32>(st.mZ * 64.0f + 0.5f)) / 64.0f;
+        // Its piece of the pool, around the middle.
+        const u32 hp = Hash(st.mId, 0xB100D);
+        const s32 px = pPool->mWidth / 2 - pDrop->mWidth / 2 + static_cast<s32>(hp % 7) - 3;
+        const s32 py = pPool->mHeight / 2 - pDrop->mHeight / 2 + static_cast<s32>((hp >> 4) % 7) - 3;
         for (s32 ty = 0; ty < pDrop->mHeight; ty++)
         {
             for (s32 tx = 0; tx < pDrop->mWidth; tx++)
             {
                 const u32 h = Hash(st.mId, ty * pDrop->mWidth + tx);
-                if (!pDrop->mpData[ty * 256 + tx] || static_cast<s32>(h % 16) >= keep)
+                const s32 ux = px + tx, uy = py + ty;
+                if (!pDrop->mpData[ty * 256 + tx] || static_cast<s32>(h % 16) >= keep || ux < 0 || uy < 0 ||
+                    ux >= pPool->mWidth || uy >= pPool->mHeight || !pPool->mpData[uy * 256 + ux])
                 {
                     continue;
                 }
-                const bool dark = (h >> 8) & 1;
                 Vert verts[8];
                 for (s32 i = 0; i < 4; i++)
                 {
@@ -873,11 +879,11 @@ void DrawGround()
                     const f32 lx = (tx + (i == 1 || i == 2) - pDrop->mWidth / 2.0f) / 64.0f;
                     const f32 ly = (ty + (i >= 2) - pDrop->mHeight / 2.0f) / 64.0f;
                     GroundVert(pCam, st.mX + ly * ax - lx * ay, st.mY + ly * ay + lx * ax, z, &verts[i]);
-                    verts[i].diff = kPrintAlpha << 24 | 0xC0C0C0u;
-                    verts[i].u = dark ? ru : ru2;
-                    verts[i].v = dark ? rv : rv2;
+                    verts[i].diff = 0xFFFFFFFFu;
+                    verts[i].u = ux + 0.5f;
+                    verts[i].v = uy + 0.5f;
                 }
-                pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, dark ? pRed : pRed2, verts, 255);
+                pgbh_DrawQuad(gLightingDrawFlag | 0x80u, pPoolTexture, verts, 255);
             }
         }
     }
