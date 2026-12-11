@@ -11,6 +11,7 @@
 #include "frame_loop.hpp"
 #include "gbh_graphics.hpp"
 #include "gtx_0x106C.hpp"
+#include "map_0x370.hpp"
 #include "net_hooks.hpp"
 #include "settings.hpp"
 #include "sprite.hpp"
@@ -384,7 +385,7 @@ u32 Hash(u32 a, u32 b)
     return h;
 }
 // Peds' feet through a pool of blood leave a few prints: one a footstep, as sound_obj::ProcessPed plays it (frames 1
-// and 5 of the walk, run or punch cycle, moving), left and right of its legs as drawn, however the ped moves.
+// and 5 of the walk, run or punch cycle, moving), left and right of its feet (PortTwinStick::FeetAngle).
 const s32 kMaxPrints = 256;
 const s32 kMaxWalkers = 16;
 const s32 kPrintSteps = 6; // steps a wet foot prints
@@ -415,6 +416,20 @@ struct Walker
     f64 mSeen;
 };
 
+// A bullet's blood burst (ParticleManager::EmitBloodBurst, 6 drops of def112 sprite 16 thrown off the ped): one drop
+// in 3 by its particle's number leaves a stain where it lands, its sprite's shape broken up and turned to its way.
+const s32 kMaxStains = 128;
+const s16 kDropSprite = 16;
+
+struct Stain
+{
+    f32 mX, mY, mZ, mAngle; // where the drop landed, and the angle it flew at
+    u32 mId;
+    f64 mBorn;
+};
+
+Stain sStains[kMaxStains];
+s32 sNextStain;
 Print sPrints[kMaxPrints];
 s32 sNextPrint;
 Walker sWalkers[kMaxWalkers];
@@ -611,7 +626,7 @@ void Feet(Sprite* pSprite)
     }
     const f64 now = PortFrameLoop::WorldSeconds();
     const f32 x = pSprite->mXy.x.ToFloat(), y = pSprite->mXy.y.ToFloat();
-    const Ang16 legs(static_cast<s16>(PortTwinStick::LegsAngle(pSprite)), 0);
+    const Ang16 legs(static_cast<s16>(PortTwinStick::FeetAngle(pSprite)), 0);
     Fix16_Point foot(Fix16(kFootSide), Fix16(0));
     foot.RotateByAngle(legs);
     const f32 fx = foot.x.ToFloat(), fy = foot.y.ToFloat();
@@ -680,6 +695,37 @@ void Feet(Sprite* pSprite)
         pW->mY = y;
     }
     pW->mFrame = walking ? frame : -1;
+}
+
+void Spatter(const Sprite* pDrop, s32 id, Fix16 slowX, Fix16 slowY)
+{
+    if (gPortNoDraw || id % 3 != 0 || !gMap_0x370 || !pDrop)
+    {
+        return;
+    }
+    // It falls back to the height it left the ped at: none in a wall, nor past a ledge with no floor under it.
+    const f32 x = pDrop->mXy.x.ToFloat(), y = pDrop->mXy.y.ToFloat(), z = pDrop->mZpos.ToFloat();
+    const s32 bx = static_cast<s32>(x), by = static_cast<s32>(y), bz = static_cast<s32>(z + 0.01f);
+    if (bx < 0 || bx > 255 || by < 0 || by > 255 || bz < 1 || bz > 7)
+    {
+        return;
+    }
+    const gmp_block_info* pIn = gMap_0x370->GetBlockOrNull(static_cast<u8>(bx), static_cast<u8>(by), static_cast<u8>(bz));
+    const gmp_block_info* pUnder = gMap_0x370->GetBlockOrNull(static_cast<u8>(bx), static_cast<u8>(by), static_cast<u8>(bz - 1));
+    const bool flat = z + 0.01f - bz < 0.05f;
+    if ((pIn && !IS_AIR_TYPE(pIn->mSlopeType)) || (flat && (!pUnder || IS_AIR_TYPE(pUnder->mSlopeType))))
+    {
+        return;
+    }
+    Stain& st = sStains[sNextStain];
+    sNextStain = (sNextStain + 1) % kMaxStains;
+    st.mX = x;
+    st.mY = y;
+    st.mZ = z;
+    // Its slowing down is against its way.
+    st.mAngle = atan2f(-slowY.ToFloat(), -slowX.ToFloat());
+    st.mId = static_cast<u32>(id);
+    st.mBorn = PortFrameLoop::WorldSeconds();
 }
 
 static s32 sGroundLayer = -1;
@@ -785,6 +831,53 @@ void DrawGround()
                     verts[i].v = rv;
                 }
                 pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, pRed, verts, 255);
+            }
+        }
+    }
+
+    // Stains, a quad a texel of the drop's sprite, in the pool's and the splat's dark reds, fewer as they dry.
+    STexture* pRed2;
+    f32 ru2, rv2;
+    if (!RedTexel(1, &pRed2, &ru2, &rv2))
+    {
+        return;
+    }
+    const sprite_index* pDrop = SpriteIndex(sprite_types_enum::code_obj2_8, static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + kDropSprite));
+    for (s32 n = 0; n < kMaxStains; n++)
+    {
+        const Stain& st = sStains[n];
+        const f64 age = now - st.mBorn;
+        const s32 dry = age < kMarkSeconds ? 0 : static_cast<s32>((age - kMarkSeconds) / kDrySeconds) + 1;
+        // Out of 16, the texels kept.
+        const s32 keep = 11 - 3 * dry;
+        if (st.mBorn <= 0.0 || age < 0.0 || keep <= 0 || (static_cast<s32>(st.mZ) < 7 ? static_cast<s32>(st.mZ) : 7) != layer)
+        {
+            continue;
+        }
+        const f32 ax = cosf(st.mAngle), ay = sinf(st.mAngle);
+        const f32 z = (static_cast<s32>(st.mZ * 64.0f + 0.5f)) / 64.0f;
+        for (s32 ty = 0; ty < pDrop->mHeight; ty++)
+        {
+            for (s32 tx = 0; tx < pDrop->mWidth; tx++)
+            {
+                const u32 h = Hash(st.mId, ty * pDrop->mWidth + tx);
+                if (!pDrop->mpData[ty * 256 + tx] || static_cast<s32>(h % 16) >= keep)
+                {
+                    continue;
+                }
+                const bool dark = (h >> 8) & 1;
+                Vert verts[8];
+                for (s32 i = 0; i < 4; i++)
+                {
+                    // The sprite's rows along its way
+                    const f32 lx = (tx + (i == 1 || i == 2) - pDrop->mWidth / 2.0f) / 64.0f;
+                    const f32 ly = (ty + (i >= 2) - pDrop->mHeight / 2.0f) / 64.0f;
+                    GroundVert(pCam, st.mX + ly * ax - lx * ay, st.mY + ly * ay + lx * ax, z, &verts[i]);
+                    verts[i].diff = kPrintAlpha << 24 | 0xC0C0C0u;
+                    verts[i].u = dark ? ru : ru2;
+                    verts[i].v = dark ? rv : rv2;
+                }
+                pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, dark ? pRed : pRed2, verts, 255);
             }
         }
     }

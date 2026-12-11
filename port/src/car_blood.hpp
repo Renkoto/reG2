@@ -19,6 +19,9 @@ void Clean(Car* pCar);
 void Draw(Sprite* pCarSprite);
 // In Sprite::Draw, just after a ped's quad: its feet through any pool of blood.
 void Feet(Sprite* pPedSprite);
+// A drop of a bullet's blood burst landing (Particle_4C::UpdateSimpleBallisticMotion_state_1): its sprite, particle
+// number and slowing down.
+void Spatter(const Sprite* pDrop, s32 id, Fix16 slowX, Fix16 slowY);
 // A pool of blood under a dead ped (Ped::Kill, with ParticleManager::SpawnBlood).
 void Pool(Fix16 x, Fix16 y);
 // In the map's draw, for each layer from 1 to 7 (MapRenderer::Draw): the layer whose sprites are drawn next.

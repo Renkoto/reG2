@@ -801,17 +801,18 @@ bool DrawLegs(const Sprite* pSprite, STexture*, u32 flags, const Vert* pVerts, s
     return true;
 }
 
-s32 LegsAngle(const Sprite* pSprite)
+s32 FeetAngle(const Sprite* pSprite)
 {
     Ped* pPed = OnFootPed();
     const s32 rotation = pSprite->mRotation.rValue;
-    if (!PortSettings::StrafeAnimation() || !pPed || !sMoving || pSprite != pPed->GetSprite() || !sBackward)
+    if (!pPed || !sMoving || pSprite != pPed->GetSprite())
     {
         return rotation;
     }
-    // Backpedalling DrawLegs turns them to the move, the other way.
+    // Halfway from the facing to the line of the move, ahead or behind: a side step's feet turn 45 degrees to it.
     const s32 off = Diff(sMove, rotation);
-    return (rotation + off - (off > 0 ? 720 : -720) + 2880) % 1440;
+    const s32 rel = off > 360 ? off - 720 : (off < -360 ? off + 720 : off);
+    return (rotation + rel / 2 + 1440) % 1440;
 }
 
 void AimTurret(Car* pCar)
