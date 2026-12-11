@@ -672,7 +672,12 @@ void cSampleManager::SetChannel3DDistances(s32 channel, f32 maxDist, f32 minDist
 {
     if (m3dSample[channel])
     {
+#if defined(GTA2_PORT)
+        // Port: the volume already falls with distance (sound_obj::AddSampleToRequestedQueue), the provider keeps it
+        AIL_set_3D_sample_distances(m3dSample[channel], maxDist, maxDist, maxDist, maxDist);
+#else
         AIL_set_3D_sample_distances(m3dSample[channel], maxDist, minDist, maxDist, minDist);
+#endif
     }
 }
 

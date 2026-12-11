@@ -811,6 +811,14 @@ bool Hud_Arrow::UpdateTargets()
     return false;
 }
 
+#if defined(GTA2_PORT)
+// The zoom the port adds to the original's: CAMERA ZOOM, and CAR ZOOM in a car
+static Fix16 PortArrowZoom()
+{
+    return PortCameraZoom(gGame_0x40->mLocalPlayer->mPlayerPed->get_car() ? PortCarCameraZoom(kFpOne_7064C4) : kFpOne_7064C4);
+}
+#endif
+
 // https://decomp.me/scratch/CoKn3
 MATCH_FUNC(0x5d0850)
 void Hud_Arrow::UpdateScreenPos()
@@ -846,6 +854,10 @@ void Hud_Arrow::UpdateScreenPos()
         {
             intended_radius += kArrowRadiusOffset; // increment a little when in a car
         }
+#if defined(GTA2_PORT)
+        // Port: the ring around the player keeps its size on screen at every zoom: the radius below is scaled back.
+        intended_radius = intended_radius / PortArrowZoom();
+#endif
     }
 
     if (mRadiusPos > intended_radius)
@@ -897,6 +909,11 @@ void Hud_Arrow::UpdateScreenPos()
     // multiply by 64
     Fix16& radius = mRadiusPos;
     Fix16 projected_radius = ((radius * 64) / (pCamera->mScreenScale.x * factor)) * pCamera->mUiScale;
+#if defined(GTA2_PORT)
+    // Port: CAMERA ZOOM and CAR ZOOM scale mScreenScale but not these 64 pixels a block: taken back out, the arrow
+    // stops before a visible target at every zoom.
+    projected_radius = projected_radius * PortArrowZoom();
+#endif
 
     Fix16 zpos_2;
     if (distance != kFpZero_7064C0 && !mTargets.mCurrTarget->mbIsTargetVisible)

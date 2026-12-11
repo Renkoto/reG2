@@ -201,12 +201,11 @@ bool HandleInput(f32 left, f32 top, f32 right, f32 bottom, f32 ui)
         }
         sCityDragging = false;
     }
-    // The land fills the view where it can, a few blocks of sea at most past its edges; centred where it is smaller.
+    // The view's middle stays on the land, so the cross can reach any of it at any zoom.
     f32 land[4];
     LandBounds(land);
-    const f32 halfX = (right - left) / 2 * sCityAcross / height - 4.0f, halfY = sCityAcross / 2 - 4.0f;
-    sCityX = land[2] - land[0] > 2 * halfX ? fminf(fmaxf(sCityX, land[0] + halfX), land[2] - halfX) : (land[0] + land[2]) / 2;
-    sCityY = land[3] - land[1] > 2 * halfY ? fminf(fmaxf(sCityY, land[1] + halfY), land[3] - halfY) : (land[1] + land[3]) / 2;
+    sCityX = fminf(fmaxf(sCityX, land[0]), land[2]);
+    sCityY = fminf(fmaxf(sCityY, land[1]), land[3]);
     sCityNear = 7.0f * ui * sCityAcross / height; // about the waypoint mark's size
     return rightClicks > 0;
 }

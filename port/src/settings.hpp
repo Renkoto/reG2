@@ -58,6 +58,7 @@ enum Id
     kTouchSize,
     kTouchOpacity,
     kAspectRatio,
+    kGunEffects,
     kBloodEffects,
     kCount,
     // Group titles in the pages' lists: the settings after one, up to the next, are under it.
@@ -110,6 +111,8 @@ bool LightEffects();
 bool AmbientOcclusion();
 // FIRE EFFECTS: HEAT HAZE (heat_haze.hpp), smoke and embers (fire_smoke.hpp).
 bool FireEffects();
+// GUN EFFECTS: gun smoke after long bursts and spent casings (gun_fx.hpp).
+bool GunEffects();
 // BLOOD EFFECTS: blood on cars, bloody tyre tracks and footprints, bullet stains (blood_effects.hpp).
 bool BloodEffects();
 

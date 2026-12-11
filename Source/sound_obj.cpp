@@ -3631,7 +3631,12 @@ void sound_obj::Service()
             {
                 gSampManager.CloseVocalStream(1);
                 gSampManager.PlayVocal(1, 7, true); // FREEZE
+#if defined(GTA2_PORT)
+                // The original played it at full volume, ignoring the SFX slider (issue #126); a bit quieter too
+                gSampManager.SetVocalVolume(1, (90 * mSfxVol) / 127);
+#else
                 gSampManager.SetVocalVolume(1, 127u);
+#endif
             }
         }
         bWasPaused_674E24 = mIsPaused;
@@ -4224,6 +4229,14 @@ void sound_obj::AddSampleToRequestedQueue()
 
     msQueueSample.mnCalculatedVolume = newVol;
     msQueueSample.mbIsPlayingFinished = false;
+#if defined(GTA2_PORT)
+    // Port: 3D sound plays the 2D path's volume, which falls with distance, and only adds the direction: the
+    // original's emitting volume is full up to a quarter of the maximum distance, 32 blocks for a train (issue #111)
+    if (mB3dSound && !msQueueSample.mbIs2D && !msQueueSample.mpReleaseSource)
+    {
+        msQueueSample.mnEmittingVolume = msQueueSample.mnVolume;
+    }
+#endif
 
     memcpy(&masSamples[mnActiveSampleQueue][new_requested_count], &msQueueSample, sizeof(sound_0x68));
 
