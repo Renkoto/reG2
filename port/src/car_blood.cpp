@@ -57,9 +57,9 @@ const s32 kNumReds = sizeof(kReds) / sizeof(kReds[0]);
 const s16 kPoolSprite = 191 + 5;
 const s32 kBaseRed = 1, kLightStep = 32; // the paint's average shade, and a red lighter or darker every kLightStep
 const u32 kAlpha = 0xA0; // drawn as a translucent sprite (Sprite::ComputeDrawFlags): the paint shows through
-// A car's drops: a splatter adds those not there yet, or nothing once they would pass kMaxDrops. None ever goes but
-// with a repair: hit after hit the car fills up to a few splatters, then stays as it is.
-const s32 kMaxDrops = 64;
+// A car's drops: a splatter adds those not there yet, past kMaxDrops over the oldest ones, so old blood wears off a
+// drop at a time while new blood always shows.
+const s32 kMaxDrops = 96;
 const s32 kMaxCars = 32; // past them the car hit the longest ago is cleaned
 const f64 kSamePed = 1.0; // seconds: the same ped hit again by the same car (or a network client's resimulated tick)
 // A hit that leaves blood: hard enough to kill outright (Char::HandleCarImpact), a player from 0.3, any other ped from
@@ -97,6 +97,7 @@ struct Bloody
     f64 mLastHit;
     s32 mHits;
     s32 mNumDrops;
+    s32 mNextDrop; // the oldest, once full
     Drop mDrops[kMaxDrops];
 };
 
@@ -246,11 +247,15 @@ void Wheels(const Car* pCar, const Sprite* pSprite, f32* pX, f32* pY)
     }
 }
 
-// A red pixel of the pool as the game shows it at that age (Particle_4C::UpdateStaticAnim_state_39: a frame every 4
-// ticks up to the 6th, unturned, centred on it).
+// A red pixel of the pool once spread out, its last frame (Particle_4C::UpdateStaticAnim_state_39: a frame every 4
+// ticks, unturned, centred on it): the car that kills the ped is long past it.
 bool InPool(const BloodPool& p, f64 age, f32 x, f32 y)
 {
-    const s32 frame = static_cast<s32>(age * 30.0 / 4.0) < 5 ? static_cast<s32>(age * 30.0 / 4.0) : 5;
+    const s32 frame = 5;
+    if (age < frame * 4 / 30.0)
+    {
+        return false;
+    }
     const sprite_index* pIndex =
         SpriteIndex(sprite_types_enum::code_obj2_8, static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + 191 + frame));
     const s32 tx = static_cast<s32>(floorf((x - p.mX) * 64.0f + pIndex->mWidth / 2.0f));
@@ -450,6 +455,7 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
         pB->mCarSprite = pCar->mCarSprite->mTypeSpriteIdx;
         pB->mHits = 0;
         pB->mNumDrops = 0;
+        pB->mNextDrop = 0;
     }
     pB->mLastPed = pPed->mId;
     pB->mLastHit = now;
@@ -493,9 +499,7 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
             }
         }
     }
-    // Its drops not on the car yet, all of them or none: a splatter is never cut short.
-    Drop added[kShapeW * kShapeH];
-    s32 numAdded = 0;
+    // Its drops not on the car yet.
     for (s32 y = 0; y < kShapeH; y++)
     {
         for (s32 x = 0; x < kShapeW; x++)
@@ -511,15 +515,16 @@ void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact)
                 const s32 d = light[y][x] - sum / n;
                 const s32 red = kBaseRed + (d < 0 ? -((-d + kLightStep / 2) / kLightStep) : (d + kLightStep / 2) / kLightStep);
                 const Drop drop = {cx, cy, static_cast<u8>(red < 0 ? 0 : (red >= kNumReds ? kNumReds - 1 : red))};
-                added[numAdded++] = drop;
+                if (pB->mNumDrops < kMaxDrops)
+                {
+                    pB->mDrops[pB->mNumDrops++] = drop;
+                }
+                else
+                {
+                    pB->mDrops[pB->mNextDrop] = drop;
+                    pB->mNextDrop = (pB->mNextDrop + 1) % kMaxDrops;
+                }
             }
-        }
-    }
-    if (pB->mNumDrops + numAdded <= kMaxDrops)
-    {
-        for (s32 i = 0; i < numAdded; i++)
-        {
-            pB->mDrops[pB->mNumDrops++] = added[i];
         }
     }
 }

@@ -204,8 +204,8 @@ walls, worked out from the map's blocks, in every LIGHTING mode.
 FIRE EFFECTS (`gl_fire_effects`, on in ENHANCED) adds heat haze over the flames and a plume of smoke, drawn from the
 game's own smoke frames and lit by the fires, with a few embers, over burning cars, wrecks and fires.
 BLOOD ON CARS (`port_car_blood`, on in ENHANCED) is an idea of the original design document the game never had: a car
-that kills a ped at speed keeps a little of its blood where it hit, in the game's reds. Hit after hit it fills up to a
-few small splatters, then stays as it is until it is resprayed or repaired. Its tyres that roll through a pool of blood
+that kills a ped at speed keeps a little of its blood where it hit, in the game's reds. New blood covers the oldest a
+drop at a time, and all of it goes with a respray or a repair. Its tyres that roll through a spread out pool of blood
 leave a short red track, the game's own red skid, that runs dry in a few turns. A slow knock leaves no blood, nor tracks
 from its pool. It needs BLOOD on.
 TEXTURE FILTERING (`gl_texture_filter`) is BILINEAR as the original, ANISOTROPIC (mipmaps, on in ENHANCED),
