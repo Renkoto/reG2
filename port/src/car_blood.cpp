@@ -15,7 +15,6 @@
 #include "net_hooks.hpp"
 #include "settings.hpp"
 #include "sprite.hpp"
-#include "twin_stick.hpp"
 #include <math.h>
 #include <string.h>
 
@@ -385,7 +384,7 @@ u32 Hash(u32 a, u32 b)
     return h;
 }
 // Peds' feet through a pool of blood leave a few prints: one a footstep, as sound_obj::ProcessPed plays it (frames 1
-// and 5 of the walk, run or punch cycle, moving), left and right of its feet (PortTwinStick::FeetAngle).
+// and 5 of the walk, run or punch cycle, moving), pointing where it faces (aims), left and right of it.
 const s32 kMaxPrints = 256;
 const s32 kMaxWalkers = 16;
 const s32 kPrintSteps = 6; // steps a wet foot prints
@@ -626,7 +625,7 @@ void Feet(Sprite* pSprite)
     }
     const f64 now = PortFrameLoop::WorldSeconds();
     const f32 x = pSprite->mXy.x.ToFloat(), y = pSprite->mXy.y.ToFloat();
-    const Ang16 legs(static_cast<s16>(PortTwinStick::FeetAngle(pSprite)), 0);
+    const Ang16 legs = pSprite->mRotation;
     Fix16_Point foot(Fix16(kFootSide), Fix16(0));
     foot.RotateByAngle(legs);
     const f32 fx = foot.x.ToFloat(), fy = foot.y.ToFloat();

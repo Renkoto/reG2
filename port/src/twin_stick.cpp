@@ -801,20 +801,6 @@ bool DrawLegs(const Sprite* pSprite, STexture*, u32 flags, const Vert* pVerts, s
     return true;
 }
 
-s32 FeetAngle(const Sprite* pSprite)
-{
-    Ped* pPed = OnFootPed();
-    const s32 rotation = pSprite->mRotation.rValue;
-    if (!pPed || !sMoving || pSprite != pPed->GetSprite())
-    {
-        return rotation;
-    }
-    // Halfway from the facing to the line of the move, ahead or behind: a side step's feet turn 45 degrees to it.
-    const s32 off = Diff(sMove, rotation);
-    const s32 rel = off > 360 ? off - 720 : (off < -360 ? off + 720 : off);
-    return (rotation + rel / 2 + 1440) % 1440;
-}
-
 void AimTurret(Car* pCar)
 {
 #if defined(GTA2_PORT_SDL)

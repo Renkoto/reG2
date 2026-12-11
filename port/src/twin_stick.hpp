@@ -31,8 +31,6 @@ Fix16_Point ShotLead(const Char* pChar);
 // In Sprite::Draw, for a quad of the sprite (its world corners after it if count is 8): draws the player's walk off the
 // facing, its steps shorter toward the side and turned to the move backpedalling. False if the quad is drawn as usual.
 bool DrawLegs(const Sprite* pSprite, STexture* pTexture, u32 flags, const Vert* pVerts, s32 count);
-// The angle a ped's feet point to: its sprite's, or for the player walking off the facing, turned toward the move.
-s32 FeetAngle(const Sprite* pSprite);
 // In Car::HandleUserInput, unless SPECIAL turns the roof gun: the player's fire truck, tank or gun jeep
 // turns its roof gun toward the aim.
 void AimTurret(Car* pCar);
