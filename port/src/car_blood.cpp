@@ -56,7 +56,7 @@ const Red kReds[] = {{-1, 50}, {4, 44}, {4, 42}, {4, 41}, {4, 37}, {4, 35}};
 const s32 kNumReds = sizeof(kReds) / sizeof(kReds[0]);
 const s16 kPoolSprite = 191 + 5;
 const s32 kBaseRed = 1, kLightStep = 32; // the paint's average shade, and a red lighter or darker every kLightStep
-const u32 kAlpha = 0xA0; // drawn as a translucent sprite (Sprite::ComputeDrawFlags): the paint shows through
+const u32 kAlpha = 0xB0; // drawn as a translucent sprite (Sprite::ComputeDrawFlags): the paint shows through
 // A car's drops: a splatter adds those not there yet, past kMaxDrops over the oldest ones, so old blood wears off a
 // drop at a time while new blood always shows.
 const s32 kMaxDrops = 96;
@@ -315,7 +315,11 @@ void LayTracks(const Car* pCar, const Sprite* pSprite)
         for (s32 i = 0; i < kMaxPools; i++)
         {
             const f64 age = now - sPools[i].mBorn;
-            for (s32 k = steps; k > last && age < kPoolSeconds; k--)
+            if (age >= kPoolSeconds || fabsf(sPools[i].mX - wx[w]) > 1.0f + fabsf(dx) || fabsf(sPools[i].mY - wy[w]) > 1.0f + fabsf(dy))
+            {
+                continue;
+            }
+            for (s32 k = steps; k > last; k--)
             {
                 if (InPool(sPools[i], age, wx[w] - dx * (steps - k) / steps, wy[w] - dy * (steps - k) / steps))
                 {
