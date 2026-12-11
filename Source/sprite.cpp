@@ -29,8 +29,8 @@
 #include "winmain.hpp" // for gLighting
 #include "block_face.hpp"
 #if defined(GTA2_PORT)
-// Port: SHADOWS SOFT, the day and night cycle, TWIN STICK's strafe legs, HEAT HAZE's flames and BLOOD ON CARS.
-#include "../port/src/car_blood.hpp"
+// Port: SHADOWS SOFT, the day and night cycle, TWIN STICK's strafe legs, HEAT HAZE's flames and BLOOD EFFECTS.
+#include "../port/src/blood_effects.hpp"
 #include "../port/src/heat_haze.hpp"
 #include "../port/src/shadows.hpp"
 #include "Object_3C_Pool.hpp"
@@ -1303,14 +1303,14 @@ void Sprite::Draw()
     pgbh_DrawQuad(Sprite::ComputeDrawFlags(), pTexture, gSpriteVerts, 255);
 #if defined(GTA2_PORT)
     PortHeatHaze::HeatSprite(NULL);
-    // Port: BLOOD ON CARS, on the car's paint, under its lights; a ped's bloody footprints.
+    // Port: BLOOD EFFECTS, on the car's paint, under its lights; a ped's bloody footprints.
     if (pCar)
     {
-        PortCarBlood::Draw(this);
+        PortBloodEffects::Draw(this);
     }
     else
     {
-        PortCarBlood::Feet(this);
+        PortBloodEffects::Feet(this);
     }
 #endif
 

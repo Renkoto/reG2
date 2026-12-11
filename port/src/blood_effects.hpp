@@ -1,4 +1,4 @@
-// BLOOD ON CARS: the original design document's "every time a ped is run over, attach a blood particle object to the car"
+// BLOOD EFFECTS: the original design document's "every time a ped is run over, attach a blood particle object to the car"
 // (page 11) and "Pedestrians. Leaves bloody skids." (page 23), never made. Purely visual: no game random numbers, nothing
 // the simulation reads.
 #pragma once
@@ -9,7 +9,7 @@ class Car;
 class Char;
 class Sprite;
 
-namespace PortCarBlood
+namespace PortBloodEffects
 {
 // A car hit a ped (CarPhysics, before Char::HandleCarImpact): pCar the car or trailer that touched it, impact as given to it.
 void Hit(Car* pCar, Char* pChar, const Fix16_Point& impact);
@@ -28,4 +28,4 @@ void Pool(Fix16 x, Fix16 y);
 void GroundLayer(s32 layer);
 // Among them (SpriteTree::Draw), after the ground's: that layer's bloody tyre tracks, once.
 void DrawGround();
-} // namespace PortCarBlood
+} // namespace PortBloodEffects

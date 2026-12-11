@@ -60,7 +60,7 @@ const Id kGameSettings[] = {kLanguage, kTextSpeed, kExplodingScores, kBlood,
 const s32 kNumGameSettings = sizeof(kGameSettings) / sizeof(kGameSettings[0]);
 #if defined(GTA2_PORT_SDL)
 const Id kGraphicsSettings[] = {kPreset,
-                                kLightingGroup, kPerPixelLighting, kShadows, kAmbientOcclusion, kFireEffects, kCarBlood,
+                                kLightingGroup, kPerPixelLighting, kShadows, kAmbientOcclusion, kFireEffects, kBloodEffects,
                                 kHeadlights, kLightEffects, kBloom, kImageGroup, kTrueColour, kTextureFilter, kAntiAliasing};
 // On the web the page owns full screen, there are no display modes, the frames follow the browser's and
 // there is no OpenAL for 3D sound.
@@ -96,7 +96,7 @@ namespace
 const wchar_t* const kNames[kCount] = {L"SOUND EFFECTS", L"MUSIC", L"3D SOUND", L"TEXT SPEED", L"LANGUAGE",
                                        L"FULL SCREEN", L"BRIGHTNESS", L"LIGHTING", L"EXPLODING SCORES", L"FRAME LIMIT",
                                        L"TRUE COLOUR", L"BLOOM", L"PIXEL LIGHTING", L"CAR HEADLIGHTS",
-                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY", L"ASPECT RATIO", L"BLOOD ON CARS"};
+                                       L"VSYNC", L"DISPLAY MODE", L"CAMERA ZOOM", L"HUD SCALE", L"SAFE AREA", L"LIGHT EFFECTS", L"TEXTURE FILTERING", L"ANTI-ALIASING", L"SHADOWS", L"PRESET", L"CYCLE LENGTH", L"START TIME", L"CLOCK", L"CONTROLS", L"AIM CAMERA", L"STRAFE ANIMATION", L"VIBRATION", L"BLOOD", L"CHECK FOR UPDATES", L"SHOW FPS", L"AUTOSAVE", L"RETRY JOBS", L"FRENZY RESPAWN", L"INFINITE LIVES", L"AMBIENT OCCLUSION", L"FIRE EFFECTS", L"CROSSHAIR", L"MINIMAP", L"MINIMAP ONLY", L"MINIMAP STYLE", L"CAR CAMERA", L"CAR ZOOM", L"TOUCH CONTROLS", L"SIZE", L"OPACITY", L"ASPECT RATIO", L"BLOOD EFFECTS"};
 const wchar_t* const kGroupNames[kGroupsEnd - kCount - 1] = {L"SAVES", L"DIFFICULTY", L"TIME OF DAY", L"LIGHTING", L"IMAGE", L"SCREEN", L"VIEW", L"HUD", L"TOUCH SCREEN"};
 
 struct Language
@@ -256,11 +256,11 @@ const Translation kTranslations[] = {
     {L"LIGHT FROM FIRES, EXPLOSIONS AND GUNFIRE", NULL,
      {L"LUMIERE DES FEUX, EXPLOSIONS ET TIRS", L"LICHT VON FEUER, EXPLOSIONEN UND SCHÜSSEN",
       L"LUCE DI FUOCHI, ESPLOSIONI E SPARI", L"LUZ DE FUEGOS, EXPLOSIONES Y DISPAROS"}},
-    {L"A CAR KEEPS THE BLOOD OF THE PEDS IT KILLS UNTIL A RESPRAY, AND ITS TYRES LEAVE RED TRACKS", NULL,
-     {L"LA VOITURE GARDE LE SANG DES PIETONS TUES JUSQU'A UNE NOUVELLE PEINTURE, ET SES PNEUS LAISSENT DES TRACES ROUGES",
-      L"DAS AUTO BEHÄLT DAS BLUT GETÖTETER PASSANTEN BIS ZUR NEULACKIERUNG, UND SEINE REIFEN HINTERLASSEN ROTE SPUREN",
-      L"L'AUTO TIENE IL SANGUE DEI PEDONI UCCISI FINO ALLA RIVERNICIATURA, E LE GOMME LASCIANO TRACCE ROSSE",
-      L"EL COCHE GUARDA LA SANGRE DE LOS PEATONES QUE MATA HASTA REPINTARLO, Y SUS RUEDAS DEJAN HUELLAS ROJAS"}},
+    {L"BLOOD ON THE CARS THAT RUN PEDS OVER, RED TYRE TRACKS AND FOOTPRINTS, AND STAINS FROM SHOTS", NULL,
+     {L"SANG SUR LES VOITURES QUI ECRASENT, TRACES DE PNEUS ET DE PAS ROUGES, ET TACHES DES TIRS",
+      L"BLUT AN AUTOS, DIE PASSANTEN ÜBERFAHREN, ROTE REIFEN- UND FUSSSPUREN UND FLECKEN VON SCHÜSSEN",
+      L"SANGUE SULLE AUTO CHE INVESTONO, TRACCE ROSSE DI GOMME E DI PASSI, E MACCHIE DAGLI SPARI",
+      L"SANGRE EN COCHES QUE ATROPELLAN, HUELLAS ROJAS DE RUEDAS Y PISADAS, Y MANCHAS DE DISPAROS"}},
     {L"HEAT HAZE, SMOKE AND EMBERS AROUND FIRES", NULL,
      {L"AIR CHAUD, FUMEE ET BRAISES AUTOUR DES FEUX", L"HITZEFLIMMERN, RAUCH UND GLUT UM FEUER",
       L"ARIA CALDA, FUMO E BRACI INTORNO AI FUOCHI", L"AIRE CALIENTE, HUMO Y BRASAS EN LOS FUEGOS"}},
@@ -394,7 +394,7 @@ const Translation kTranslations[] = {
     {L"SHADOWS", NULL, {L"OMBRES", L"SCHATTEN", L"OMBRE", L"SOMBRAS"}},
     {L"AMBIENT OCCLUSION", NULL, {L"OCCLUSION AMBIANTE", L"UMGEBUNGSVERDECKUNG", L"OCCLUSIONE AMBIENTALE", L"OCLUSIÓN AMBIENTAL"}},
     {L"FIRE EFFECTS", NULL, {L"EFFETS DE FEU", L"FEUEREFFEKTE", L"EFFETTI DEL FUOCO", L"EFECTOS DE FUEGO"}},
-    {L"BLOOD ON CARS", NULL, {L"SANG SUR LES VOITURES", L"BLUT AUF AUTOS", L"SANGUE SULLE AUTO", L"SANGRE EN LOS COCHES"}},
+    {L"BLOOD EFFECTS", NULL, {L"EFFETS DE SANG", L"BLUTEFFEKTE", L"EFFETTI DEL SANGUE", L"EFECTOS DE SANGRE"}},
     {L"SOFT", NULL, {L"DOUCES", L"WEICH", L"MORBIDE", L"SUAVES"}},
     {L"PRESET", NULL, {L"PRESET", L"VOREINSTELLUNG", L"PRESET", L"PREAJUSTE"}},
     {L"CLASSIC", NULL, {L"CLASSIQUE", L"KLASSISCH", L"CLASSICO", L"CLÁSICO"}},
@@ -666,8 +666,8 @@ const char* ScreenName(Id id)
             return "gl_ambient_occlusion";
         case kFireEffects:
             return "gl_fire_effects";
-        case kCarBlood:
-            return "port_car_blood";
+        case kBloodEffects:
+            return "gl_blood_effects";
         case kMinimap:
             return "port_minimap";
         case kMinimapOnly:
@@ -944,7 +944,7 @@ const s32 kEnhancedMsaa = 4;
 const PresetValue kPresetValues[] = {{kTrueColour, {0, 1}},   {kBloom, {0, 2}},        {kPerPixelLighting, {0, 1}},
                                      {kTextureFilter, {0, 2}}, {kAntiAliasing, {0, kEnhancedMsaa}}, {kShadows, {0, 1}},
                                      {kHeadlights, {0, 1}},    {kLightEffects, {0, 1}}, {kAmbientOcclusion, {0, 1}},
-                                     {kFireEffects, {0, 1}}, {kCarBlood, {0, 1}}};
+                                     {kFireEffects, {0, 1}}, {kBloodEffects, {0, 1}}};
 const s32 kNumPresetValues = sizeof(kPresetValues) / sizeof(kPresetValues[0]);
 
 // As the menu shows them: anti-aliasing at what the renderer can do, the others as their lines read them.
@@ -973,7 +973,7 @@ bool OtherPresetValuesEnhanced()
 {
     for (s32 i = 0; i < kNumPresetValues; i++)
     {
-        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kCarBlood && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
+        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kBloodEffects && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
         {
             return false;
         }
@@ -1304,8 +1304,8 @@ const wchar_t* Help(Id id)
             return L"SOFT SHADE IN CORNERS AND AT THE FOOT OF WALLS";
         case kFireEffects:
             return L"HEAT HAZE, SMOKE AND EMBERS AROUND FIRES";
-        case kCarBlood:
-            return L"A CAR KEEPS THE BLOOD OF THE PEDS IT KILLS UNTIL A RESPRAY, AND ITS TYRES LEAVE RED TRACKS";
+        case kBloodEffects:
+            return L"BLOOD ON THE CARS THAT RUN PEDS OVER, RED TYRE TRACKS AND FOOTPRINTS, AND STAINS FROM SHOTS";
         case kMinimap:
             return L"A MAP OF THE STREETS AROUND YOU, WITH JOBS AND TARGETS";
         case kMinimapOnly:
@@ -1386,9 +1386,9 @@ bool FireEffects()
     return Screen(kFireEffects) != 0;
 }
 
-bool CarBlood()
+bool BloodEffects()
 {
-    return Screen(kCarBlood) != 0;
+    return Screen(kBloodEffects) != 0;
 }
 
 // The original's max_frame_rate is not read: off, it ran the game as fast as the machine.
@@ -1761,7 +1761,7 @@ void Change(Id id, s32 delta)
         case kKfRespawn:
         case kAmbientOcclusion:
         case kFireEffects:
-        case kCarBlood:
+        case kBloodEffects:
         case kMinimap:
         case kMinimapOnly:
             gRegistry.Set_Screen_Setting(ScreenName(id), Screen(id) ? 0 : 1);

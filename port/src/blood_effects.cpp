@@ -1,4 +1,4 @@
-#include "car_blood.hpp"
+#include "blood_effects.hpp"
 #include "Camera.hpp"
 #include "Car.hpp"
 #include "CarInfoTable.hpp"
@@ -18,7 +18,7 @@
 #include <math.h>
 #include <string.h>
 
-namespace PortCarBlood
+namespace PortBloodEffects
 {
 namespace
 {
@@ -387,7 +387,7 @@ u32 Hash(u32 a, u32 b)
 // and 5 of the walk, run or punch cycle, moving), pointing where it faces (aims), left and right of it.
 const s32 kMaxPrints = 256;
 const s32 kMaxWalkers = 16;
-const s32 kPrintSteps = 6; // steps a wet foot prints
+const s32 kPrintSteps = 4; // steps a wet foot prints
 const f32 kFootSide = 2.0f / 64.0f; // a foot off the body's middle
 const f32 kStride = 4.0f / 64.0f;
 const s32 kFootW = 3, kFootL = 5; // the left shoe's sole and heel, toes on the first row
@@ -619,7 +619,7 @@ void Pool(Fix16 x, Fix16 y)
 void Feet(Sprite* pSprite)
 {
     Char* pChar = pSprite->AsCharB4();
-    if (!PortSettings::CarBlood() || !bDo_blood || !pChar || pSprite->mZoom != 0 || !gObjectDefinitions)
+    if (!PortSettings::BloodEffects() || !bDo_blood || !pChar || pSprite->mZoom != 0 || !gObjectDefinitions)
     {
         return;
     }
@@ -741,7 +741,7 @@ void DrawGround()
 {
     const s32 layer = sGroundLayer;
     sGroundLayer = -1;
-    if (layer < 0 || !PortSettings::CarBlood() || !bDo_blood || !gObjectDefinitions || !gViewCamera)
+    if (layer < 0 || !PortSettings::BloodEffects() || !bDo_blood || !gObjectDefinitions || !gViewCamera)
     {
         return;
     }
@@ -804,8 +804,8 @@ void DrawGround()
         const Print& pr = sPrints[n];
         const f64 age = now - pr.mBorn;
         const s32 dry = age < kMarkSeconds ? 0 : static_cast<s32>((age - kMarkSeconds) / kDrySeconds) + 1;
-        // Out of 16, the texels kept: from 14 down to 6 along the steps, 4 fewer each time it dries.
-        const s32 keep = 14 - 8 * pr.mStep / (kPrintSteps - 1) - 4 * dry;
+        // Out of 16, the texels kept: from 12 down to 4 along the steps, 4 fewer each time it dries.
+        const s32 keep = 12 - 8 * pr.mStep / (kPrintSteps - 1) - 4 * dry;
         if (pr.mBorn <= 0.0 || age < 0.0 || keep <= 0 || (static_cast<s32>(pr.mZ) < 7 ? static_cast<s32>(pr.mZ) : 7) != layer)
         {
             continue;
@@ -891,7 +891,7 @@ void DrawGround()
 void Draw(Sprite* pCarSprite)
 {
     Car* pCar = pCarSprite->AsCar();
-    if (!PortSettings::CarBlood() || !bDo_blood || !pCar || pCarSprite->mZoom != 0 || !gObjectDefinitions)
+    if (!PortSettings::BloodEffects() || !bDo_blood || !pCar || pCarSprite->mZoom != 0 || !gObjectDefinitions)
     {
         return;
     }
@@ -954,5 +954,5 @@ void Draw(Sprite* pCarSprite)
         pgbh_DrawQuad(flags, pTextures[k], verts, 255);
     }
 }
-} // namespace PortCarBlood
+} // namespace PortBloodEffects
 
