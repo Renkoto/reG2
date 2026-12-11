@@ -47,6 +47,9 @@ namespace PortSettings
 {
 // No DAY-NIGHT CYCLE without SDL: its settings would stay greyed.
 const Id kGameSettings[] = {kLanguage, kTextSpeed, kExplodingScores, kBlood,
+#if defined(GTA2_PORT_SDL)
+                            kBloodEffects,
+#endif
 #if defined(GTA2_UPDATE_CHECK)
                             kUpdateCheck,
 #endif
@@ -60,7 +63,7 @@ const Id kGameSettings[] = {kLanguage, kTextSpeed, kExplodingScores, kBlood,
 const s32 kNumGameSettings = sizeof(kGameSettings) / sizeof(kGameSettings[0]);
 #if defined(GTA2_PORT_SDL)
 const Id kGraphicsSettings[] = {kPreset,
-                                kLightingGroup, kPerPixelLighting, kShadows, kAmbientOcclusion, kFireEffects, kBloodEffects,
+                                kLightingGroup, kPerPixelLighting, kShadows, kAmbientOcclusion, kFireEffects,
                                 kHeadlights, kLightEffects, kBloom, kImageGroup, kTrueColour, kTextureFilter, kAntiAliasing};
 // On the web the page owns full screen, there are no display modes, the frames follow the browser's and
 // there is no OpenAL for 3D sound.
@@ -667,7 +670,7 @@ const char* ScreenName(Id id)
         case kFireEffects:
             return "gl_fire_effects";
         case kBloodEffects:
-            return "gl_blood_effects";
+            return "port_blood_effects";
         case kMinimap:
             return "port_minimap";
         case kMinimapOnly:
@@ -733,7 +736,7 @@ s32 ScreenDefault(Id id)
     {
         return 1;
     }
-    return id == kLighting || id == kExplodingScores || id == kVsync || id == kClock || id == kAimCamera || id == kStrafeAnimation || id == kCrosshair || id == kBlood || id == kUpdateCheck ? 1 : 0;
+    return id == kLighting || id == kExplodingScores || id == kVsync || id == kClock || id == kAimCamera || id == kStrafeAnimation || id == kCrosshair || id == kBlood || id == kBloodEffects || id == kUpdateCheck ? 1 : 0;
 }
 
 s32 Screen(Id id)
@@ -944,7 +947,7 @@ const s32 kEnhancedMsaa = 4;
 const PresetValue kPresetValues[] = {{kTrueColour, {0, 1}},   {kBloom, {0, 2}},        {kPerPixelLighting, {0, 1}},
                                      {kTextureFilter, {0, 2}}, {kAntiAliasing, {0, kEnhancedMsaa}}, {kShadows, {0, 1}},
                                      {kHeadlights, {0, 1}},    {kLightEffects, {0, 1}}, {kAmbientOcclusion, {0, 1}},
-                                     {kFireEffects, {0, 1}}, {kBloodEffects, {0, 1}}};
+                                     {kFireEffects, {0, 1}}};
 const s32 kNumPresetValues = sizeof(kPresetValues) / sizeof(kPresetValues[0]);
 
 // As the menu shows them: anti-aliasing at what the renderer can do, the others as their lines read them.
@@ -973,7 +976,7 @@ bool OtherPresetValuesEnhanced()
 {
     for (s32 i = 0; i < kNumPresetValues; i++)
     {
-        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kBloodEffects && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
+        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
         {
             return false;
         }
