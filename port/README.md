@@ -197,8 +197,13 @@ shadows, the day and night cycle, twin stick controls, AUTOSAVE, RETRY JOBS and 
 keys, the mouse or a pad (Left and Right, or LB and RB, as the hint under it shows); every setting can
 be changed later. `GTA2_WELCOME=1` shows the screen again.
 
-OPTIONS has five pages: GAME (language, text speed, AUTOSAVE, RETRY JOBS, FRENZY RESPAWN, INFINITE LIVES, blood, lighting and the
+OPTIONS has five pages: GAME (language, text speed, AUTOSAVE, RETRY JOBS, FRENZY RESPAWN, INFINITE LIVES, blood and BLOOD EFFECTS, lighting and the
 day and night cycle), GRAPHICS, DISPLAY (full screen, frame rate, zoom, HUD), SOUND and CONTROLS.
+On GAME, BLOOD EFFECTS (`port_blood_effects`, on by default, under BLOOD) adds blood the original design document asked for and the game
+never had. A car that kills a ped at speed keeps a little of its blood where it hit; new blood covers the oldest a drop
+at a time, and a respray or a repair washes it off. Tyres and feet that go through a pool of blood leave a short red
+track or a few footprints, and some of the blood a bullet throws off a ped stays where it lands. All of it dries
+after a while. A slow knock leaves no blood on the car. It needs BLOOD on.
 On GRAPHICS, AMBIENT OCCLUSION (`gl_ambient_occlusion`, on in ENHANCED) softly shades inner corners and the foot of
 walls, worked out from the map's blocks, in every LIGHTING mode.
 FIRE EFFECTS (`gl_fire_effects`, on in ENHANCED) adds heat haze over the flames and a plume of smoke, drawn from the

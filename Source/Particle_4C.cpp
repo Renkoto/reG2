@@ -21,6 +21,7 @@ EXTERN_GLOBAL(Fix16, kFP16Zero_6FD49C);
 #if defined(GTA2_PORT)
 // Port: TWIN STICK shot leads.
 #include "../port/src/twin_stick.hpp"
+#include "../port/src/blood_effects.hpp"
 #include "../port/src/rand/particle.hpp" // particles on a stream of their own in a network game (port/docs/netcode.md)
 #endif
 
@@ -1096,6 +1097,10 @@ bool Particle_4C::UpdateSimpleBallisticMotion_state_1()
 
     if (!mCounter)
     {
+#if defined(GTA2_PORT)
+        // Port: BLOOD EFFECTS, some of a bullet's blood stays where it lands.
+        PortBloodEffects::Spatter(mpOwnSprite, mId, mAdditionalSpeed.x, mAdditionalSpeed.y);
+#endif
         return true;
     }
 
