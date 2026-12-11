@@ -1297,7 +1297,12 @@ Game::Game(u8 max_players, s8 player_idx)
         FatalError(Gta2Error::OutOfMemoryNewOperator, "C:\\Splitting\\Gta2\\Source\\game.cpp", 1903);
     }
 
+#if defined(GTA2_PORT)
+    // Port: the pool made whatever the setting, which the options menu turns on during a game.
+    if (true)
+#else
     if (!bExplodingScoresOff)
+#endif
     {
         gExplodingScorePool = new ExplodingScorePool(); // ctor call
         if (!gExplodingScorePool)
@@ -1425,10 +1430,14 @@ Game::~Game()
     GTA2_DELETE_AND_NULL(gGarage_48);
     GTA2_DELETE_AND_NULL(gCarChaseTaskTable);
 
+#if defined(GTA2_PORT)
+    GTA2_DELETE_AND_NULL(gExplodingScorePool);
+#else
     if (!bExplodingScoresOff)
     {
         GTA2_DELETE_AND_NULL(gExplodingScorePool);
     }
+#endif
 
     GTA2_DELETE_AND_NULL(gCrimeReportQueue);
     GTA2_DELETE_AND_NULL(gFirefighterPool_54);
