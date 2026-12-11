@@ -67,6 +67,15 @@ All releases are on the [releases page](https://github.com/reG2-project/reG2/rel
 On first start reG2 asks for the game files: it can copy an existing GTA2 install, or install from the
 free Rockstar Classics installer or the CD. Saves and settings go in your user folder: see [Where files go](#where-files-go).
 
+### Community ports
+
+Other people have taken reG2 to more systems. These ports are unofficial: they live in their own repositories,
+so report their bugs there.
+
+| System | Port |
+|---|---|
+| <img src="docs/images/icons/xbox.svg" width="18" height="18" alt=""> Original Xbox (homebrew) | [reG2 for the original Xbox](https://github.com/MrMilenko/reG2) by MrMilenko |
+
 ## Classic or enhanced
 
 On first start, CHOOSE YOUR STYLE asks how you want to play. CLASSIC is the game as it was in 1999:
