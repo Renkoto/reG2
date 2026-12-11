@@ -3631,7 +3631,12 @@ void sound_obj::Service()
             {
                 gSampManager.CloseVocalStream(1);
                 gSampManager.PlayVocal(1, 7, true); // FREEZE
+#if defined(GTA2_PORT)
+                // The original played it at full volume, ignoring the SFX slider (issue #126); a bit quieter too
+                gSampManager.SetVocalVolume(1, (90 * mSfxVol) / 127);
+#else
                 gSampManager.SetVocalVolume(1, 127u);
+#endif
             }
         }
         bWasPaused_674E24 = mIsPaused;
