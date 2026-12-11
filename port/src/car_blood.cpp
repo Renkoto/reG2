@@ -850,7 +850,7 @@ void DrawGround()
         const f64 age = now - st.mBorn;
         const s32 dry = age < kMarkSeconds ? 0 : static_cast<s32>((age - kMarkSeconds) / kDrySeconds) + 1;
         // Out of 16, the texels kept.
-        const s32 keep = 11 - 3 * dry;
+        const s32 keep = 8 - 2 * dry;
         if (st.mBorn <= 0.0 || age < 0.0 || keep <= 0 || (static_cast<s32>(st.mZ) < 7 ? static_cast<s32>(st.mZ) : 7) != layer)
         {
             continue;
