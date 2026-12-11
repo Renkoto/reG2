@@ -742,7 +742,7 @@ s32 ScreenDefault(Id id)
     {
         return 1;
     }
-    return id == kLighting || id == kExplodingScores || id == kVsync || id == kClock || id == kAimCamera || id == kStrafeAnimation || id == kCrosshair || id == kBlood || id == kBloodEffects || id == kUpdateCheck ? 1 : 0;
+    return id == kLighting || id == kExplodingScores || id == kVsync || id == kClock || id == kAimCamera || id == kStrafeAnimation || id == kCrosshair || id == kBlood || id == kUpdateCheck ? 1 : 0;
 }
 
 s32 Screen(Id id)
@@ -953,7 +953,7 @@ const s32 kEnhancedMsaa = 4;
 const PresetValue kPresetValues[] = {{kTrueColour, {0, 1}},   {kBloom, {0, 2}},        {kPerPixelLighting, {0, 1}},
                                      {kTextureFilter, {0, 2}}, {kAntiAliasing, {0, kEnhancedMsaa}}, {kShadows, {0, 1}},
                                      {kHeadlights, {0, 1}},    {kLightEffects, {0, 1}}, {kAmbientOcclusion, {0, 1}},
-                                     {kFireEffects, {0, 1}}, {kGunEffects, {0, 1}}};
+                                     {kFireEffects, {0, 1}}, {kGunEffects, {0, 1}}, {kBloodEffects, {0, 1}}};
 const s32 kNumPresetValues = sizeof(kPresetValues) / sizeof(kPresetValues[0]);
 
 // As the menu shows them: anti-aliasing at what the renderer can do, the others as their lines read them.
@@ -982,7 +982,7 @@ bool OtherPresetValuesEnhanced()
 {
     for (s32 i = 0; i < kNumPresetValues; i++)
     {
-        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kGunEffects && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
+        if (kPresetValues[i].mId != kAmbientOcclusion && kPresetValues[i].mId != kFireEffects && kPresetValues[i].mId != kGunEffects && kPresetValues[i].mId != kBloodEffects && kPresetValues[i].mId != kBloom && kPresetValues[i].mId != kAntiAliasing && PresetSetting(kPresetValues[i].mId) != PresetTarget(kPresetValues[i], kEnhanced))
         {
             return false;
         }
@@ -1005,7 +1005,7 @@ s32 LastPreset()
     return preset;
 }
 
-// A GRAPHICS setting never saved takes the last preset's value; -1 for the others.
+// A setting of the presets never saved takes the last preset's value; -1 for the others.
 s32 PresetDefault(Id id)
 {
     for (s32 i = 0; i < kNumPresetValues; i++)
