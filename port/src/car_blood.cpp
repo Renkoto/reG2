@@ -197,7 +197,9 @@ const f32 kMark = 0.25f; // the skid's length, 16 texels
 const s32 kMaxMarks = 256;
 const f64 kMarkSeconds = 20.0, kDrySeconds = 2.0; // a mark stays, then dries a frame every kDrySeconds
 const s32 kMaxTyres = 16;
-const u32 kTrackAlpha = 0x90;
+// Rows of the grown pool's sprite red from its texel 0 to 16: a track takes its colours, opaque, as one with it.
+const s32 kPoolRows[] = {5, 6, 8, 10};
+const s32 kPoolRowsN = sizeof(kPoolRows) / sizeof(kPoolRows[0]);
 
 struct BloodPool
 {
@@ -569,6 +571,8 @@ void DrawGround(s32 layer)
     }
     const f64 now = PortFrameLoop::WorldSeconds();
     const Camera* pCam = gViewCamera;
+    const s16 pool = static_cast<s16>(gObjectDefinitions->mDef112BaseSpriteIdx + kPoolSprite);
+    STexture* pPool = gTextureCache_15D8->GetSpriteTexture(sprite_types_enum::code_obj2_8, pool, palette_types_enum::sprites_2, 0);
     for (s32 n = 0; n < kMaxMarks; n++)
     {
         const Mark& m = sMarks[n];
@@ -581,37 +585,52 @@ void DrawGround(s32 layer)
             continue;
         }
         const ObjectDefinition* pDef = gObjectDefinitions->GetObjectDefinition(kRedSkid);
-        const s16 sprite = static_cast<s16>(pDef->mBaseSpriteIdx + frame);
-        const sprite_index* pIndex = SpriteIndex(pDef->mSpriteType, sprite);
-        STexture* pTexture = gTextureCache_15D8->GetSpriteTexture(pDef->mSpriteType, sprite, palette_types_enum::sprites_2, 0);
-        // As the game draws a skid object: its sprite's length along the track, centred on the mark, 64 texels a block.
-        const f32 hw = pIndex->mWidth / 128.0f, hl = pIndex->mHeight / 128.0f;
+        const sprite_index* pIndex = SpriteIndex(pDef->mSpriteType, static_cast<s16>(pDef->mBaseSpriteIdx + frame));
         const f32 ax = cosf(m.mAngle), ay = sinf(m.mAngle);
-        const f32 kx[4] = {-hw, hw, hw, -hw}, ky[4] = {-hl, -hl, hl, hl};
-        const f32 u[4] = {0.3f, pIndex->mWidth - 0.3f, pIndex->mWidth - 0.3f, 0.3f};
-        const f32 v[4] = {0.3f, 0.3f, pIndex->mHeight - 0.3f, pIndex->mHeight - 0.3f};
         const f32 z = (static_cast<s32>(m.mZ * 64.0f + 0.5f)) / 64.0f;
         const f32 rhw = 1.0f / (pCam->mCurPos.mZ.ToFloat() + (8.0f - z));
-        Vert verts[8];
-        for (s32 i = 0; i < 4; i++)
+        // The skid's shape, as the game lays it: its length (sprite y) along the track, centred on the mark, 64 texels a
+        // block; each column's runs of texels in a row of the pool's own, a texel for a texel.
+        for (s32 x = 0; x < pIndex->mWidth && x < kPoolRowsN; x++)
         {
-            // Its length (sprite y) along the track's angle
-            const f32 wx = m.mX + ky[i] * ax - kx[i] * ay, wy = m.mY + ky[i] * ay + kx[i] * ax;
-            Vert& out = verts[i];
-            out.x = pCam->mScreenScale.x.ToFloat() * (wx - pCam->mCurPos.mX.ToFloat()) * rhw + pCam->mScreenPxCenterX;
-            out.y = pCam->mScreenScale.x.ToFloat() * (wy - pCam->mCurPos.mY.ToFloat()) * rhw + pCam->mScreenPxCenterY;
-            out.z = rhw;
-            out.w = rhw;
-            out.diff = kTrackAlpha << 24 | 0xFFFFFFu;
-            out.spec = 0;
-            out.u = u[i];
-            out.v = v[i];
-            verts[i + 4] = out;
-            verts[i + 4].x = wx;
-            verts[i + 4].y = wy;
-            verts[i + 4].z = z;
+            for (s32 y0 = 0; y0 < pIndex->mHeight;)
+            {
+                s32 y1 = y0;
+                while (y1 < pIndex->mHeight && pIndex->mpData[y1 * 256 + x])
+                {
+                    y1++;
+                }
+                if (y1 == y0)
+                {
+                    y0++;
+                    continue;
+                }
+                const f32 kx[4] = {x / 64.0f, (x + 1) / 64.0f, (x + 1) / 64.0f, x / 64.0f};
+                const f32 ky[4] = {y0 / 64.0f, y0 / 64.0f, y1 / 64.0f, y1 / 64.0f};
+                const f32 u[4] = {y0 + 0.02f, y0 + 0.02f, y1 - 0.02f, y1 - 0.02f};
+                Vert verts[8];
+                for (s32 i = 0; i < 4; i++)
+                {
+                    const f32 lx = kx[i] - pIndex->mWidth / 128.0f, ly = ky[i] - pIndex->mHeight / 128.0f;
+                    const f32 wx = m.mX + ly * ax - lx * ay, wy = m.mY + ly * ay + lx * ax;
+                    Vert& out = verts[i];
+                    out.x = pCam->mScreenScale.x.ToFloat() * (wx - pCam->mCurPos.mX.ToFloat()) * rhw + pCam->mScreenPxCenterX;
+                    out.y = pCam->mScreenScale.x.ToFloat() * (wy - pCam->mCurPos.mY.ToFloat()) * rhw + pCam->mScreenPxCenterY;
+                    out.z = rhw;
+                    out.w = rhw;
+                    out.diff = 0xFFFFFFFFu;
+                    out.spec = 0;
+                    out.u = u[i];
+                    out.v = kPoolRows[x] + 0.5f;
+                    verts[i + 4] = out;
+                    verts[i + 4].x = wx;
+                    verts[i + 4].y = wy;
+                    verts[i + 4].z = z;
+                }
+                pgbh_DrawQuad(gLightingDrawFlag | 0x80u, pPool, verts, 255);
+                y0 = y1;
+            }
         }
-        pgbh_DrawQuad(gLightingDrawFlag | 0x2180u, pTexture, verts, 255);
     }
 }
 
