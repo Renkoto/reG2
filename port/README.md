@@ -9,7 +9,7 @@ Native builds of the decompiled game with clang, 64-bit and 32-bit. Plan: `docs/
 | Windows (MinGW, x86_64) | the same as Linux | `toolchain-mingw64-clang.cmake` |
 | Windows (MinGW, i686) | the same as Linux; `-DGTA2_PORT_DIRECTX=ON` for DMA's DirectX, Miles and Bink DLLs | `toolchain-mingw32-clang.cmake` |
 | macOS (universal: arm64 and x86_64) | the same as Linux, OpenGL 3.3 core; makes `reG2.app` | none (Xcode's clang) |
-| Android (arm64) | the same as Linux, OpenGL ES 3.0, touch controls; an APK made with Gradle ([android/README.md](android/README.md)) | the NDK's |
+| Android (arm64 and 32-bit ARM) | the same as Linux, OpenGL ES 3.0, touch controls; an APK made with Gradle ([android/README.md](android/README.md)) | the NDK's |
 
 ## Windows
 
@@ -40,7 +40,7 @@ Khronos headers, which macOS lacks.
 
 ## Android
 
-An arm64 APK: SDL's Android activity around the game built as `libmain.so` from this CMake project, the setup with
+One APK for arm64 and 32-bit ARM: SDL's Android activity around the game built as `libmain.so` from this CMake project, the setup with
 SDL's dialogs, and touch controls. `android/deps.sh` builds the libraries with
 the NDK, then Gradle the APK; [android/README.md](android/README.md) has the steps.
 

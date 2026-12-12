@@ -1,7 +1,7 @@
 # reG2 for Android
 
-An arm64 APK of the game. SDL's Android activity (`org.libsdl.app.SDLActivity`, from the SDL source that `deps.sh`
-builds) runs the game, built from `port/CMakeLists.txt` as `libmain.so`, with the port's OpenGL ES renderer, sound,
+One APK of the game for arm64 and 32-bit ARM (`arm64-v8a` and `armeabi-v7a`). SDL's Android activity
+(`org.libsdl.app.SDLActivity`, from the SDL source that `deps.sh` builds) runs the game, built from `port/CMakeLists.txt` as `libmain.so`, with the port's OpenGL ES renderer, sound,
 setup and network code. No game data is included.
 
 | Path | What it is |
@@ -21,13 +21,13 @@ the SDK's cmake 3.31.6 and ninja.
 
 ```bash
 export ANDROID_HOME=<sdk> ANDROID_NDK_HOME=<sdk>/ndk/<version>
-sh port/android/deps.sh <downloads> <prefix> <build dir>     # once
+sh port/android/deps.sh <downloads> <prefix> <build dir>     # once: <prefix>/arm64-v8a and <prefix>/armeabi-v7a
 cd port/android
 ./gradlew assembleDebug -Preg2.deps=<prefix>
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`reg2.deps` (the libraries' prefix) can also go in `port/android/local.properties` or `REG2_ANDROID_DEPS`;
+`reg2.deps` (deps.sh's prefix) can also go in `port/android/local.properties` or `REG2_ANDROID_DEPS`;
 `reg2.version` sets the version (`0.1.0-dev` by default): `versionName` is that version and `versionCode`
 x × 10000 + y × 100 + z for x.y.z, so y and z stay below 100. The debug APK's native code is built with optimisations
 (`RelWithDebInfo`). A signed release APK: `assembleRelease` with `REG2_KEYSTORE`, `REG2_KEYSTORE_PASSWORD`,
@@ -40,10 +40,9 @@ so a store such as F-Droid can rebuild it and publish it with our signature.
 ## Releases
 
 A release (`release.yml`, run by hand with a version x.y.z) tags the commit and runs `port.yml` on the tag, which
-calls `android.yml` to build the release APK of that version, signed, as `reG2-android-arm64-v8a.apk` in the draft
+calls `android.yml` to build the release APK of that version, signed, as `reG2-android-universal.apk` in the draft
 release. Without the signing secrets that job fails, and so does the release. The name has no version, so
-`https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-arm64-v8a.apk` stays valid, and
-Obtainium finds the APK with the filter `reG2-android-arm64-v8a\.apk`.
+`https://github.com/reG2-project/reG2/releases/latest/download/reG2-android-universal.apk` stays valid.
 
 Before a release, add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (for 0.9.0, `900.txt`): a few
 lines that F-Droid and Obtainium show as the release's changes.
@@ -102,7 +101,8 @@ adb shell am start -n io.github.reG2_project.reG2/org.reg2.GameActivity --es env
     --es env.GTA2_PRESENT_LOG /sdcard/Android/data/io.github.reG2_project.reG2/files/present.log
 ```
 
-An x86_64 emulator runs `-Preg2.abi=x86_64` builds (`deps.sh ... x86_64` first). Its default GLES translator takes
-76 dynamic lights of the renderer's 256 (the renderer fits the count to the driver); `-gpu swangle_indirect` (ANGLE)
+`-Preg2.abis` picks the ABIs (comma separated, deps.sh's libraries built for each): an x86_64 emulator runs
+`-Preg2.abis=x86_64` builds (`deps.sh <downloads> <prefix> <build dir> x86_64` first), a 32-bit x86 one `x86`. Its
+default GLES translator takes 76 dynamic lights of the renderer's 256 (the renderer fits the count to the driver); `-gpu swangle_indirect` (ANGLE)
 takes them all. Game data can be pushed straight into the game folder with `adb push`, or as a .zip into
 `/sdcard/Download` for the setup.

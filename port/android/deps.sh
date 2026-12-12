@@ -1,18 +1,25 @@
 #!/bin/sh
-# deps.sh <downloads> <prefix> <build dir> [abi]: SDL3 (shared, with its Java glue in <prefix>/sdl-java), zlib, xz,
-# unshield and libarchive for Android, from the sources of ../packaging/versions.sh, installed into <prefix>.
-# Needs the NDK in ANDROID_NDK_HOME (or ANDROID_NDK_ROOT), and cmake and ninja on the PATH. abi: arm64-v8a by default.
+# deps.sh <downloads> <prefix> <build dir> [abi...]: SDL3 (shared, with its Java glue in <prefix>/<abi>/sdl-java), zlib,
+# xz, unshield and libarchive for Android, from the sources of ../packaging/versions.sh, installed into <prefix>/<abi> for
+# each abi (the release APK's arm64-v8a and armeabi-v7a by default).
+# Needs the NDK in ANDROID_NDK_HOME (or ANDROID_NDK_ROOT), and cmake and ninja on the PATH.
 set -eu
-DL=$1; P=$2; B=$3; ABI=${4:-arm64-v8a}
+DL=$1; PREFIX=$2; BUILD=$3
+shift 3
+[ $# -gt 0 ] || set -- arm64-v8a armeabi-v7a
 HERE=$(cd "$(dirname "$0")" && pwd)
 NDK=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}
 [ -n "$NDK" ] || { echo "deps.sh: set ANDROID_NDK_HOME to the NDK" >&2; exit 1; }
 API=$(sed -n 's/^reg2.minSdk=//p' "$HERE/gradle.properties")
-mkdir -p "$P" "$B"
 J=$(getconf _NPROCESSORS_ONLN)
 sh "$HERE/../packaging/fetch.sh" "$DL" SDL3-3.4.18.tar.gz zlib-1.3.2.tar.gz xz-5.8.4.tar.gz unshield-1.6.2.tar.gz \
     libarchive-3.8.11.tar.xz
+
 unpack() { tar -xf "$DL/$1" -C "$B"; }
+
+build_abi() {
+ABI=$1; P=$2; B=$3
+mkdir -p "$P" "$B"
 # Reproducible: no build or install path in the libraries.
 PREFIX_MAPS="-ffile-prefix-map=$(cd "$B" && pwd -P)=/build -ffile-prefix-map=$(cd "$P" && pwd -P)=/deps"
 CFLAGS=$PREFIX_MAPS
@@ -62,3 +69,8 @@ cp "$B/zlib-1.3.2/LICENSE" "$P/licenses/zlib.txt"
 cat "$B/xz-5.8.4/COPYING" "$B/xz-5.8.4/COPYING.0BSD" > "$P/licenses/xz.txt"
 cp "$B/SDL3-3.4.18/LICENSE.txt" "$P/licenses/SDL3.txt"
 touch "$P/.complete"
+}
+
+for abi in "$@"; do
+    build_abi "$abi" "$PREFIX/$abi" "$BUILD/$abi"
+done

@@ -2,7 +2,7 @@ name: Port
 
 # The native port (port/). Each job runs a script of port/packaging, in a container on Linux, the same
 # command as a local run (port/README.md, Packages). Releases are 64-bit: Windows x64, Linux x86_64 (tarball
-# and AppImage), Flatpak, macOS, Android arm64 (android.yml), and a dedicated server for Linux x86_64 and Windows x64.
+# and AppImage), Flatpak, macOS, Android (android.yml), and a dedicated server for Linux x86_64 and Windows x64.
 # A tag v<x.y.z> (pushed, or run on by release.yml) builds that version and drafts its release.
 on:
   push:
@@ -226,7 +226,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The 64-bit packages only (the reG2-* artifacts).
+      # The 64-bit desktop packages and the Android APK (the reG2-* artifacts).
       - uses: actions/download-artifact@v4
         with:
           path: dist

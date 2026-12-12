@@ -74,6 +74,12 @@ def main():
     save(fit(monochrome(light), 432, 66 * 4), RES, "drawable-nodpi", "ic_launcher_monochrome.png")
     # Splash screen icon without a background: 288 dp, within a 192 dp circle, at 3 px a dp.
     save(fit(dark, 864, 192 * 3), RES, "drawable-nodpi", "splash_icon.png")
+    # Android TV home banner: 160x90 dp at xhdpi, the logo centred on the icon's background.
+    banner = Image.new("RGBA", (320, 180), BACKGROUND + (255,))
+    scale = min(256 / dark.size[0], 132 / dark.size[1])
+    mark = dark.resize((round(dark.size[0] * scale), round(dark.size[1] * scale)), Image.LANCZOS)
+    banner.alpha_composite(mark, ((320 - mark.size[0]) // 2, (180 - mark.size[1]) // 2))
+    save(banner.convert("RGB"), RES, "drawable-xhdpi", "banner.png")
     # The store's icon: the adaptive icon as the launcher shows it, full square.
     icon = Image.new("RGBA", (512, 512), BACKGROUND + (255,))
     icon.alpha_composite(fit(dark, 512, round(512 * 66 / 108)))

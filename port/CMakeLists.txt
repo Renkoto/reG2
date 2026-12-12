@@ -3,6 +3,12 @@ project(gta2_port C CXX)
 if(ANDROID)
     # Reproducible: the build folder, named after a hash of the checkout's path by Gradle, mapped away for every target.
     add_compile_options(-ffile-prefix-map=${CMAKE_BINARY_DIR}=/build)
+    # android/deps.sh's libraries, one prefix per ABI: Gradle passes the same arguments to every ABI's build.
+    set(GTA2_ANDROID_DEPS "" CACHE PATH "android/deps.sh's prefix")
+    if(GTA2_ANDROID_DEPS)
+        set(SDL3_DIR ${GTA2_ANDROID_DEPS}/${ANDROID_ABI}/lib/cmake/SDL3)
+        set(GTA2_SETUP_DEPS_DIR ${GTA2_ANDROID_DEPS}/${ANDROID_ABI} CACHE PATH "" FORCE)
+    endif()
 endif()
 
 # Fork build: one executable from the game sources, clang, 32 or 64-bit.
@@ -38,7 +44,7 @@ list(TRANSFORM lib_src PREPEND ${ROOT}/)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT EMSCRIPTEN)
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT EMSCRIPTEN AND NOT ANDROID)
     set(arch_flags -m32)
 endif()
 # No warnings, or only the 64 to 32-bit integer truncations, which build.sh checks in the Windows x64 build.

@@ -4,7 +4,7 @@ plugins {
     id("com.android.application")
 }
 
-// The libraries of deps.sh: -Preg2.deps=<prefix>, reg2.deps in local.properties, or REG2_ANDROID_DEPS.
+// The libraries of deps.sh (one folder per ABI): -Preg2.deps=<prefix>, reg2.deps in local.properties, or REG2_ANDROID_DEPS.
 val localProperties = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -15,20 +15,22 @@ fun setting(name: String, env: String): String? =
 val deps = setting("reg2.deps", "REG2_ANDROID_DEPS")
     ?: throw GradleException("Build the libraries with port/android/deps.sh, then pass their prefix as -Preg2.deps=<prefix>")
 val reg2Version = setting("reg2.version", "REG2_VERSION") ?: "0.1.0-dev"
-// arm64-v8a; x86_64 (-Preg2.abi=x86_64, with deps.sh's libraries for it) for an emulator.
-val abi = setting("reg2.abi", "REG2_ANDROID_ABI") ?: "arm64-v8a"
+// One APK for every ABI listed: arm64-v8a and armeabi-v7a, or for example -Preg2.abis=x86_64 for an emulator.
+val abis = (setting("reg2.abis", "REG2_ANDROID_ABIS") ?: "arm64-v8a,armeabi-v7a").split(",").map { it.trim() }
 
 // libSDL3.so beside the app's own libraries.
 val generatedJniLibs = layout.buildDirectory.dir("generated/reg2/jniLibs")
 val copySdl by tasks.registering(Copy::class) {
-    from("$deps/lib/libSDL3.so")
-    into(generatedJniLibs.map { it.dir(abi) })
+    for (abi in abis) {
+        from("$deps/$abi/lib/libSDL3.so") { into(abi) }
+    }
+    into(generatedJniLibs)
 }
 
 // The libraries' licenses (deps.sh) in the APK, as assets/licenses.
 val generatedAssets = layout.buildDirectory.dir("generated/reg2/assets")
 val copyLicenses by tasks.registering(Copy::class) {
-    from("$deps/licenses")
+    from("$deps/${abis[0]}/licenses")
     into(generatedAssets.map { it.dir("licenses") })
 }
 
@@ -48,14 +50,13 @@ android {
         if (parts[1] > 99 || parts[2] > 99) throw GradleException("reg2.version $reg2Version: y and z must be below 100")
         versionCode = parts[0] * 10000 + parts[1] * 100 + parts[2]
         ndk {
-            abiFilters += abi
+            abiFilters += abis
         }
         externalNativeBuild {
             cmake {
                 arguments += listOf(
                     "-DANDROID_STL=c++_static",
-                    "-DSDL3_DIR=$deps/lib/cmake/SDL3",
-                    "-DGTA2_SETUP_DEPS_DIR=$deps",
+                    "-DGTA2_ANDROID_DEPS=$deps",
                     "-DGTA2_VERSION=$reg2Version",
                 )
                 // Reproducible: no checkout or library path in the binaries.
@@ -78,7 +79,7 @@ android {
     }
 
     sourceSets["main"].apply {
-        java.srcDir("$deps/sdl-java")
+        java.srcDir("$deps/${abis[0]}/sdl-java")
         jniLibs.srcDir(generatedJniLibs)
         assets.srcDir(generatedAssets)
     }
